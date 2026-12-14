@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harshada Enterprises billing</title>
+<meta name="claude:search" content="A billing and invoicing app for a small Indian business. Create invoices with line items, HSN codes, optional GST (CGST/SGST or IGST), transport charges, rounding and the amount in words in Indian rupees, then download them as A4 PDFs. Keeps a saved list of customers, items and past invoices with paid and unpaid status, like a simple GST billing or invoice maker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Arimo:wght@700&family=PT+Sans:ital,wght@0,400;0,700;1,700&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1019);--card:light-dark(#ffffff,#131a27);--ink:light-dark(#121823,#e9edf4);--mute:light-dark(#596374,#9aa6b9);--line:light-dark(#d9dfe8,#283246);--soft:light-dark(#f2f5fa,#18202f);--blue:#40679a;--blue2:light-dark(#40679a,#8eaadb);--red:#d9475a;--red2:light-dark(#c63a4d,#ff8090);--ok:light-dark(#0f7a45,#5fd39a);--warn:light-dark(#a15c00,#ffb54d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-height:44px}
+textarea{min-height:76px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #6d9be0;outline-offset:1px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:500}
+label>input,label>select,label>textarea{margin-top:4px;color:var(--ink);font-weight:400}
+.scroll{overflow-x:auto}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-size:15px;text-decoration:none;color:var(--ink);white-space:nowrap}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+button.ghost{border-color:transparent;background:transparent}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+header{background:var(--blue);color:#fff}
+.top{max-width:1320px;margin:auto;padding:14px 20px 0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 24px}
+.brand{padding-bottom:12px}
+.brand h1{font-size:24px;letter-spacing:.2px}
+.brand h1 b{color:#fff;background:var(--red);padding:2px 8px;border-radius:6px;margin-right:6px}
+.brand p{margin:4px 0 0;font-size:13px;opacity:.8}
+nav{display:flex;gap:2px;overflow-x:auto;margin-left:auto}
+nav a{flex:none;color:#fff;opacity:.82;text-decoration:none;padding:12px 14px;font-weight:600;font-size:15px;border-radius:8px 8px 0 0}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
+main{max-width:1320px;margin:auto;padding:22px 20px 60px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar h2{font-size:28px;margin-right:auto}
+.note{font-size:13px;color:var(--mute)}
+.banner{padding:10px 14px;border-radius:8px;background:var(--soft);font-size:14px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-bottom:22px}
+.stat{border-top:4px solid #7fa1cc;background:var(--soft);padding:14px 16px;border-radius:0 0 10px 10px}
+.stat.r{border-color:var(--red)}
+.stat span{font-size:13px;color:var(--mute)}
+.stat strong{display:block;font:700 30px/1.15 "Space Grotesk",sans-serif;margin-top:4px}
+.stat small{color:var(--mute);font-size:13px}
+table.list{width:100%;border-collapse:collapse;font-size:15px}
+.list th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line)}
+.list td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.list tr.click{cursor:pointer}.list tr.click:hover td{background:var(--soft)}
+.num,.list .num{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft)}
+.chip.Paid{color:var(--ok)}.chip.Overdue{color:var(--red2)}.chip.Part{color:var(--warn)}.chip.Unpaid{color:var(--blue2)}
+.acts{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+.empty{padding:36px 20px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.full{grid-column:1/-1}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card);margin-bottom:16px}
+.card h3{font-size:18px;margin-bottom:12px;color:var(--blue2)}
+.ed{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:1180px){.ed{grid-template-columns:minmax(0,1fr) minmax(0,560px)}.pvcol{position:sticky;top:12px;align-self:start}}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 92px 72px 72px 70px 104px 110px 44px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.ln.nogst{grid-template-columns:minmax(0,1fr) 92px 72px 70px 104px 110px 44px}
+.ln.hd{font-size:12px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line)}
+.ln label>span{display:none}
+.ln .amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;padding-right:4px}
+.ln input{padding:8px}
+@media(max-width:760px){.ln,.ln.nogst{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 0}.ln.hd{display:none}.ln .d{grid-column:1/-1}.ln label>span{display:block}.ln .amt{text-align:left;align-self:end;padding:10px 0}}
+.tot{display:grid;grid-template-columns:1fr auto;gap:4px 16px;font-variant-numeric:tabular-nums;margin-top:12px}
+.tot .g{font:700 22px "Space Grotesk",sans-serif;color:var(--red2)}
+.pv{background:var(--soft);border-radius:12px;padding:12px;overflow:hidden}
+.pv .sc{transform-origin:0 0;width:794px}
+.stick{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;z-index:3}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px}
+.chk input{width:22px;min-height:22px;height:22px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#121823;color:#fff;padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+#modal.on{display:flex}
+#modal .box{background:var(--card);border-radius:12px;padding:20px;max-width:420px;width:100%}
+#modal p{margin:0 0 16px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack .acts{justify-content:flex-start}.top{padding-top:12px}.brand h1{font-size:20px}}
+
+/* invoice paper: modelled on the Harshada Enterprises sample invoice */
+.paper{width:794px;min-height:1123px;overflow:hidden;background:#fff;color:#3a3f47;font:12px/1.45 "PT Sans",Tahoma,Verdana,sans-serif;padding:34px 32px;color-scheme:light}
+.paper .pb{border:1.5px solid #4d5b70;min-height:1055px;display:flex;flex-direction:column}
+.paper .hd{display:flex;justify-content:space-between;gap:16px;padding:10px 0 14px 10px}
+.paper .nm{font:700 31px/1.05 Arimo,Arial,sans-serif;color:#e0566a;letter-spacing:.2px;margin-bottom:8px}
+.paper .ad{color:#555c66;line-height:1.6}
+.paper .ti{font:700 34px/1 Arimo,Arial,sans-serif;color:#8eaadb;text-align:right;padding-right:6px}
+.paper .meta{margin-top:14px;border-collapse:collapse;margin-left:auto}
+.paper .meta td{height:21px;padding:0 6px}
+.paper .meta td:first-child{color:#555c66;text-align:right;padding-right:12px}
+.paper .meta td:last-child{width:130px;border:1px solid #b4c6e7;border-right:0;font-weight:700;color:#222}
+.paper .meta tr:last-child td:last-child{background:#dbe5f1}
+.paper .band{background:#7fa1cc;color:#fff;font-weight:700;padding:2px 10px;font-size:12px}
+.paper .bl div{border-bottom:1px solid #8e9cb0;padding:2px 10px;min-height:21px;color:#555c66}
+.paper .bl b{color:#222;font-weight:700}
+.paper table.it{width:100%;border-collapse:collapse;table-layout:fixed}
+.paper .it th{background:#7fa1cc;color:#fff;font-weight:700;font-size:12px;padding:3px 6px;text-align:center}
+.paper .it td{padding:4px 6px;border-left:1px solid #8e9cb0;vertical-align:top;color:#222}
+.paper .it td:first-child{border-left:0}
+.paper .it tbody tr:last-child td{border-bottom:1px solid #8e9cb0}
+.paper .it .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.paper .it .c{text-align:center}
+.paper .lo{display:flex;justify-content:space-between}
+.paper .lf{flex:1;padding:22px 24px 0 10px}
+.paper .bk{border:1px solid #b4c6e7;width:390px}
+.paper .bk .band{font-size:12px}
+.paper .bk div.l{padding:1px 10px;color:#3a3f47;text-transform:uppercase}
+.paper .bk div.l:last-child{padding-bottom:16px}
+.paper .ju{margin-top:14px;font-weight:700;color:#3a3f47;text-transform:uppercase}
+.paper .wd{margin-top:10px;color:#3a3f47}
+.paper .tt{border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;align-self:flex-start}
+.paper .tt td{border:1px solid #8e9cb0;border-right:0;height:22px;padding:0 6px;color:#555c66}
+.paper .tt td+td{text-align:right;color:#222;font-weight:700}
+.paper .tt tr:first-child td{border-top:0}
+.paper .tt .st td{font-weight:700;color:#222;font-size:12.5px}
+.paper .tt .st td+td{background:#dbe5f1}
+.paper .tt .fo td{color:#555c66;font-weight:400;text-align:left;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.paper .sp{flex:1}
+.paper .dc{border-top:1px solid #4d5b70;border-bottom:1px solid #4d5b70;padding:3px 6px;font-size:11px;color:#3a3f47;margin-top:26px}
+.paper .ty{text-align:center;font:italic 700 14px "PT Sans",Tahoma,Verdana,sans-serif;color:#3a3f47;padding:3px 0 4px}
+.paper .pre{white-space:pre-line}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="top">
+  <div class="brand"><h1><b>HE</b>Billing</h1><p>Harshada Enterprises · invoices, customers and items</p></div>
+  <nav id="nav">
+    <a href="#invoices">Invoices</a><a href="#new">New invoice</a><a href="#customers">Customers</a><a href="#items">Items</a><a href="#settings">Settings</a>
+  </nav>
+</div></header>
+<main id="app"><p class="note">Loading your invoices…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box"><p id="mtext"></p><div class="bar" style="margin:0;justify-content:flex-end"><button id="mno">Cancel</button><button id="myes" class="pri">Delete</button></div></div></div>
+<datalist id="itemList"></datalist>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const nf=new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const inr=n=>(n<0?'−':'')+'₹'+nf.format(Math.abs(n));
+const inr0=n=>'₹'+new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(Math.round(n));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const dmy=s=>s?s.split('-').reverse().join('/'):'';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fyOf=s=>{const [y,m]=(s||today()).split('-').map(Number);const a=m>=4?y:y-1;return String(a%100).padStart(2,'0')+'-'+String((a+1)%100).padStart(2,'0')};
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+const STATES=[['01','Jammu and Kashmir'],['02','Himachal Pradesh'],['03','Punjab'],['04','Chandigarh'],['05','Uttarakhand'],['06','Haryana'],['07','Delhi'],['08','Rajasthan'],['09','Uttar Pradesh'],['10','Bihar'],['11','Sikkim'],['12','Arunachal Pradesh'],['13','Nagaland'],['14','Manipur'],['15','Mizoram'],['16','Tripura'],['17','Meghalaya'],['18','Assam'],['19','West Bengal'],['20','Jharkhand'],['21','Odisha'],['22','Chhattisgarh'],['23','Madhya Pradesh'],['24','Gujarat'],['26','Dadra and Nagar Haveli and Daman and Diu'],['27','Maharashtra'],['29','Karnataka'],['30','Goa'],['31','Lakshadweep'],['32','Kerala'],['33','Tamil Nadu'],['34','Puducherry'],['35','Andaman and Nicobar Islands'],['36','Telangana'],['37','Andhra Pradesh'],['38','Ladakh']];
+const stName=c=>(STATES.find(s=>s[0]===c)||['',''])[1];
+const stOpts=v=>STATES.map(([c,n])=>`<option value="${c}"${c===v?' selected':''}>${esc(n)} (${c})</option>`).join('');
+
+const DEF={name:'HARSHADA ENTERPRISES',tagline:'Designing & Manufacturing of all electrical systems & servicing of Diesel Generators',address:'Flat no. 10, Shivtirtha Building, Left Bhusari Colony,\nKothrud Depot, Pune - 4111039',phone:'9881301161',email:'harshadaente@gmail.com',pan:'ABZPK4377L',gstin:'',state:'27',gstOn:false,prefix:'HE',dueDays:15,bankName:'IDBI Bank',branch:'Kothrud',acc:'0653102000007603',ifsc:'IBKL0000653',upi:'',jurisdiction:'Subject to Pune jurisdiction',terms:'',declaration:'We, "Harshada Enterprises", hereby state that we are not registered under GST law. Since our annual turnover is under Rs. 20 lakhs, we are exempted from GST registration. Therefore, we do not have a GSTIN for our organisation. Kindly open the vendor/customer code without GSTIN.'};
+
+const st={customers:[],items:[],invoices:[],config:null};
+let ready=false,db=null,mode='wait',dl=null,view='invoices',cur=null,dirty=false,flt={q:'',s:'all'},editC=null,editI=null,loadNote='';
+const S=()=>({...DEF,...(st.config||{})});
+
+/* ---------- storage ---------- */
+const LK='he-billing-v1';
+const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(st))}catch(e){}};
+async function put(col,obj){
+  if(col==='config'){st.config=clone(obj)}else{const a=st[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=clone(obj);else a.push(clone(obj))}
+  if(mode==='db'){try{await db.doc(col==='config'?'config/business':col+'/'+obj.id).set(clone(obj))}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage is full. Delete some old invoices and try again.':'Could not save. Check your connection and try again.');throw e}}
+  else saveLocal();
+}
+async function del(col,id){
+  st[col]=st[col].filter(x=>x.id!==id);
+  if(mode==='db'){try{await db.doc(col+'/'+id).delete()}catch(e){toast('Could not delete. Try again.')}}else saveLocal();
+}
+function startLocal(){mode='local';try{const d=JSON.parse(localStorage.getItem(LK)||'null');if(d)Object.assign(st,d)}catch(e){}render()}
+async function boot(){
+  const t=setTimeout(()=>{if(mode==='wait'){loadNote='Still connecting to your saved data…';render()}},10000);
+  let d=null;try{d=window.claude&&await claude.use('db')}catch(e){}
+  try{dl=window.claude?await claude.use('downloads'):{save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:'saved'}}}}catch(e){dl=null}
+  if(!window.claude)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  if(!d){clearTimeout(t);startLocal();return}
+  db=d;mode='db';let pending=4;
+  const done=fc=>{if(!fc&&pending>0){pending--;if(!pending){clearTimeout(t);loadNote=''}}onData()};
+  const seen={};
+  for(const col of ['customers','items','invoices']){
+    db.collection(col).onSnapshot(s=>{st[col]=s.docs.map(x=>({...clone(x.data()),id:x.id}));if(col==='invoices')ready=true;const f=s.metadata.fromCache;if(!f&&!seen[col]){seen[col]=1;done(false)}else onData()},e=>{loadNote='Some saved data could not be loaded. Reopen the page to try again.';onData()});
+  }
+  db.doc('config/business').onSnapshot(s=>{st.config=s.exists?clone(s.data()):null;if(!s.metadata.fromCache&&!seen.c){seen.c=1;done(false)}else onData()},e=>{});
+  render();
+}
+function onData(){refreshItemList();if(view==='new')return;render()}
+
+/* ---------- maths ---------- */
+function calc(inv){
+  const lines=inv.lines.map(l=>({...l,amt:r2(num(l.qty)*num(l.rate))}));
+  const sub=r2(lines.reduce((a,l)=>a+l.amt,0));
+  const disc=Math.min(num(inv.discount),sub),f=sub?(sub-disc)/sub:0;
+  let tax=0;const byRate={};
+  if(inv.gstOn)for(const l of lines){const t=r2(l.amt*f*num(l.gst)/100);tax+=t;const k=num(l.gst);byRate[k]=(byRate[k]||0)+t}
+  tax=r2(tax);
+  const pre=r2(sub-disc+tax+num(inv.transport)+num(inv.other));
+  const total=Math.round(pre),ro=r2(total-pre),received=num(inv.received),bal=r2(total-received);
+  return{lines,sub,disc,taxable:r2(sub-disc),tax,byRate,cgst:inv.inter?0:r2(tax/2),sgst:inv.inter?0:r2(tax-r2(tax/2)),igst:inv.inter?tax:0,total,ro,received,bal};
+}
+function status(inv){const c=calc(inv);if(c.total>0&&c.bal<=0)return'Paid';if(c.received>0)return'Part paid';if(inv.due&&inv.due<today())return'Overdue';return'Unpaid'}
+const chip=s=>`<span class="chip ${s.split(' ')[0]}">${s}</span>`;
+const ONES=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],TENS=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+const two=n=>n<20?ONES[n]:TENS[Math.floor(n/10)]+(n%10?' '+ONES[n%10]:'');
+const three=n=>n>=100?ONES[Math.floor(n/100)]+' Hundred'+(n%100?' '+two(n%100):''):two(n);
+function words(n){n=Math.floor(n);if(!n)return'Zero';const s=[],cr=Math.floor(n/1e7);n%=1e7;const la=Math.floor(n/1e5);n%=1e5;const th=Math.floor(n/1e3);n%=1e3;if(cr)s.push(words(cr)+' Crore');if(la)s.push(two(la)+' Lakh');if(th)s.push(two(th)+' Thousand');if(n)s.push(three(n));return s.join(' ')}
+const amtWords=t=>{const r=Math.floor(Math.abs(t)),p=Math.round((Math.abs(t)-r)*100);return'Rupees '+words(r)+(p?' and '+two(p)+' Paise':'')+' Only'};
+
+/* ---------- invoice paper ---------- */
+function paper(inv){
+  const s=inv.biz||S(),c=calc(inv),cu=inv.cust||{},g=inv.gstOn,U=v=>esc(String(v||'').toUpperCase());
+  const lines=c.lines.filter(l=>l.d||l.amt);
+  const rows=lines.map(l=>`<tr><td>${esc(l.d)}</td><td class="c">${esc(l.hsn)}</td><td class="c">${g?num(l.gst)+'%':''}</td><td class="c">${esc(l.qty)}${l.unit&&l.unit!=='Nos'?' '+esc(l.unit):''}</td><td class="r">${nf.format(num(l.rate))}</td><td class="r">${nf.format(l.amt)}</td></tr>`).join('');
+  const fill=Math.max(60,400-lines.length*24);
+  const adr=String(cu.address||'').split('\n'),a1=adr.shift()||'',a2=adr.join(', ');
+  const tr=(k,v,cl='')=>`<tr${cl?` class="${cl}"`:''}><td>${k}</td><td>${v}</td></tr>`,m=n=>nf.format(n);
+  let t=tr('TOTAL',m(c.sub));
+  if(g){t+=inv.inter?tr('IGST',m(c.igst))+tr('NOT APP.',''):tr('CGST',m(c.cgst))+tr('SGST',m(c.sgst))}else t+=tr('NOT APP.','')+tr('NOT APP.','');
+  t+=tr('Transport',num(inv.transport)?m(num(inv.transport)):'');
+  t+=tr('TOTAL',m(r2(c.sub+c.tax+num(inv.transport))));
+  if(c.disc)t+=tr('Discount','−'+m(c.disc));
+  if(num(inv.other))t+=tr(esc(inv.otherLabel||'Other'),m(num(inv.other)));
+  if(c.ro)t+=tr('Round off',m(c.ro));
+  t+=tr('SUB TOTAL',m(c.total),'st');
+  t+=c.received?tr('Received',m(c.received))+tr('Balance',m(c.bal)):tr('','');
+  t+=`<tr><td colspan="2" style="height:${c.received?40:62}px"></td></tr><tr class="fo"><td colspan="2">FOR ${U(s.name)}</td></tr>`;
+  return`<div class="paper"><div class="pb">
+  <div class="hd"><div>
+    <div class="nm">${U(s.name)}</div>
+    <div class="ad">${esc(s.tagline)}</div>
+    <div class="ad pre">${esc(s.address)}</div>
+    <div class="ad">Phone: ${esc(s.phone)}</div>
+    ${s.email?`<div class="ad">Mail ID : ${esc(s.email)}</div>`:''}
+    <div class="ad">PAN No : ${esc(s.pan)}</div>
+    <div class="ad">GST No : ${g&&s.gstin?esc(s.gstin):(s.gstin?esc(s.gstin):'NA')}</div>
+  </div><div>
+    <div class="ti">${g?'TAX INVOICE':'INVOICE'}</div>
+    <table class="meta">
+      <tr><td>DATE</td><td>${dmy(inv.date)}</td></tr>
+      <tr><td>INVOICE NO</td><td>${esc(inv.no)}</td></tr>
+      <tr><td>ORDER NO</td><td>${esc(inv.orderNo)}</td></tr>
+      <tr><td>ORDER DATE</td><td>${dmy(inv.orderDate)}</td></tr>
+    </table>
+  </div></div>
+  <div class="band">BILL TO</div>
+  <div class="bl">
+    <div>Name : <b>${esc(cu.name)}</b></div>
+    <div>Company Name : <b>${esc(cu.company)}</b></div>
+    <div>Address : <b>${esc(a1)}</b></div>
+    <div><b>${esc(a2)}</b></div>
+    <div>Phone: <b>${esc(cu.phone)}</b></div>
+    <div style="border-bottom:0">GST No : <b>${esc(cu.gstin)}</b>${g?` &nbsp; · &nbsp; Place of supply : <b>${esc(stName(cu.state||s.state))}</b>`:''}</div>
+  </div>
+  <table class="it"><colgroup><col><col style="width:92px"><col style="width:52px"><col style="width:56px"><col style="width:92px"><col style="width:108px"></colgroup>
+   <thead><tr><th>DESCRIPTION</th><th>HSN CODE</th><th>GST%</th><th>QTY</th><th>RATE</th><th>AMOUNT</th></tr></thead>
+   <tbody>${rows}<tr><td class="fl" style="height:${fill}px"></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+  <div class="lo"><div class="lf">
+    <div class="bk"><div class="band">BANK DETAILS :</div>
+      <div class="l" style="padding-top:4px">BANK NAME : ${U(s.bankName)}</div>
+      ${s.branch?`<div class="l">BRANCH : ${U(s.branch)}</div>`:''}
+      <div class="l">ACCOUNT NO : ${esc(s.acc)}</div>
+      <div class="l">IFSC CODE : ${U(s.ifsc)}</div>
+      ${s.upi?`<div class="l" style="text-transform:none">UPI ID : ${esc(s.upi)}</div>`:''}
+    </div>
+    <div class="ju">${U(s.jurisdiction)}</div>
+    <div class="wd">Amount in words: <b>${amtWords(c.total)}</b></div>
+    ${inv.notes?`<div class="wd pre">${esc(inv.notes)}</div>`:''}
+    ${s.terms?`<div class="wd pre" style="font-size:10.5px">${esc(s.terms)}</div>`:''}
+  </div><table class="tt"><colgroup><col style="width:92px"><col style="width:108px"></colgroup>${t}</table></div>
+  <div class="sp"></div>
+  ${!g&&s.declaration?`<div class="dc">DECLARATION : ${esc(s.declaration)}</div>`:'<div class="dc" style="border-bottom:0;padding:0"></div>'}
+  <div class="ty">Thank You For Your Business!</div>
+  </div></div>`;
+}
+
+/* ---------- ui helpers ---------- */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+function ask(msg,yes='Delete'){return new Promise(res=>{$('#mtext').textContent=msg;$('#myes').textContent=yes;const m=$('#modal');m.classList.add('on');$('#myes').focus();const end=v=>{m.classList.remove('on');$('#myes').onclick=$('#mno').onclick=null;res(v)};$('#myes').onclick=()=>end(true);$('#mno').onclick=()=>end(false)})}
+function refreshItemList(){$('#itemList').innerHTML=st.items.map(i=>`<option value="${esc(i.name)}"></option>`).join('')}
+const banner=()=>(mode==='local'&&!window.claude?'<div class="banner">Invoices are saved in this browser on this device. Use Settings → Download backup now and then, and Restore from backup to move them to another device.</div>':mode==='local'?'<div class="banner">Saved on this device only. Open this app from claude.ai while signed in to keep invoices in your account.</div>':'')+(loadNote?`<div class="banner">${esc(loadNote)}</div>`:'');
+const sorted=()=>[...st.invoices].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.seq||0)-(a.seq||0)||(b.created||0)-(a.created||0));
+
+function nextNo(date){const fy=fyOf(date),seqs=st.invoices.filter(i=>i.fy===fy).map(i=>i.seq||0),seq=(seqs.length?Math.max(...seqs):0)+1;return{fy,seq,no:`${S().prefix}/${fy}/${String(seq).padStart(3,'0')}`}}
+function blank(cust){const s=S(),d=today(),n=nextNo(d);return{id:uid(),...n,autoNo:true,date:d,due:s.dueDays?addDays(d,num(s.dueDays)):'',orderNo:'',orderDate:'',cust:cust?{name:cust.name,company:cust.company,address:cust.address,phone:cust.phone,gstin:cust.gstin,state:cust.state||s.state}:{name:'',company:'',address:'',phone:'',gstin:'',state:s.state},custId:cust?cust.id:'',gstOn:!!s.gstOn,inter:cust?(cust.state||s.state)!==s.state:false,lines:[{d:'',hsn:'',gst:18,qty:1,unit:'Nos',rate:''}],discount:'',transport:'',other:'',otherLabel:'',received:'',notes:''}}
+
+/* ---------- views ---------- */
+function render(){
+  for(const a of document.querySelectorAll('#nav a'))a.getAttribute('href')==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  if(mode==='wait'||(mode==='db'&&!ready)){app.innerHTML=`<p class="note">${esc(loadNote||'Loading your invoices…')}</p>`;return}
+  ({invoices:vInvoices,new:vEditor,customers:vCustomers,items:vItems,settings:vSettings}[view]||vInvoices)();
+}
+
+function vInvoices(){
+  const inv=sorted(),d=today(),mo=d.slice(0,7),fy=fyOf(d);
+  let mSum=0,fSum=0,out=0,outN=0;
+  for(const i of inv){const c=calc(i);if((i.date||'').startsWith(mo))mSum+=c.total;if(fyOf(i.date)===fy)fSum+=c.total;if(c.bal>0){out+=c.bal;outN++}}
+  const q=flt.q.trim().toLowerCase();
+  const rows=inv.filter(i=>{const s=status(i);if(flt.s!=='all'&&(flt.s==='due'?s==='Paid':s!==flt.s))return false;return !q||[i.no,i.cust?.name,i.cust?.company,i.cust?.phone].join(' ').toLowerCase().includes(q)});
+  app.innerHTML=banner()+`<div class="bar"><h2>Invoices</h2><button class="pri" data-a="new">+ New invoice</button></div>
+  <div class="stats">
+    <div class="stat"><span>Sales this month</span><strong>${inr0(mSum)}</strong><small>${new Date().toLocaleString('en-IN',{month:'long',year:'numeric'})}</small></div>
+    <div class="stat"><span>Sales this financial year</span><strong>${inr0(fSum)}</strong><small>FY 20${fy.replace('-','–')}</small></div>
+    <div class="stat r"><span>Payment pending</span><strong>${inr0(out)}</strong><small>${outN} invoice${outN===1?'':'s'} not fully paid</small></div>
+    <div class="stat"><span>Invoices saved</span><strong>${inv.length}</strong><small>${st.customers.length} customers · ${st.items.length} items</small></div>
+  </div>
+  ${inv.length?`<div class="bar"><input id="q" type="search" placeholder="Search by invoice no, customer or phone" value="${esc(flt.q)}" style="flex:1 1 260px;width:auto"><select id="sf" style="flex:0 1 200px;width:auto">${[['all','All invoices'],['due','Not fully paid'],['Overdue','Overdue'],['Paid','Paid']].map(([v,n])=>`<option value="${v}"${flt.s===v?' selected':''}>${n}</option>`).join('')}</select></div>
+  <table class="list stack"><thead><tr><th>Invoice no</th><th>Date</th><th>Customer</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody id="rows">${rows.map(i=>{const c=calc(i),s=status(i);return`<tr class="click" data-open="${esc(i.id)}"><td><b>${esc(i.no)}</b></td><td>${dmy(i.date)}</td><td>${esc(i.cust?.company||i.cust?.name||'—')}</td><td class="num">${inr(c.total)}${c.received&&c.bal>0?`<br><small class="note">due ${inr(c.bal)}</small>`:''}</td><td>${chip(s)}</td><td><div class="acts"><button class="sm" data-pdf="${esc(i.id)}">PDF</button>${s!=='Paid'?`<button class="sm" data-paid="${esc(i.id)}">Mark paid</button>`:''}<button class="sm ghost" data-dup="${esc(i.id)}" title="Copy into a new invoice">Copy</button><button class="sm ghost" data-delinv="${esc(i.id)}" aria-label="Delete">Delete</button></div></td></tr>`}).join('')||'<tr><td colspan="6" class="note">No invoices match.</td></tr>'}</tbody></table>`
+  :`<div class="empty"><h3 style="margin-bottom:8px;color:var(--ink)">No invoices yet</h3><p>Create your first bill. Customers and items you type are saved for next time.</p><button class="pri" data-a="new">+ New invoice</button></div>`}`;
+}
+
+function vEditor(){
+  if(!cur){cur=blank();dirty=false}
+  const s=S(),ex=st.invoices.some(i=>i.id===cur.id);
+  app.innerHTML=banner()+`<div class="bar"><h2>${ex?'Edit invoice':'New invoice'}</h2><button class="ghost" data-a="discard">${ex?'Close':'Clear'}</button></div>
+  <div class="ed"><div>
+   <div class="card"><h3>Invoice details</h3><div class="grid">
+     <label>Invoice no<input data-f="no" value="${esc(cur.no)}"></label>
+     <label>Invoice date<input type="date" data-f="date" value="${esc(cur.date)}"></label>
+     <label>Due date<input type="date" data-f="due" value="${esc(cur.due)}"></label>
+     <label>Order no<input data-f="orderNo" value="${esc(cur.orderNo)}"></label>
+     <label>Order date<input type="date" data-f="orderDate" value="${esc(cur.orderDate)}"></label>
+   </div></div>
+   <div class="card" id="custCard"></div>
+   <div class="card"><h3>Items</h3>
+     <label class="chk"><input type="checkbox" id="gstOn"${cur.gstOn?' checked':''}> Charge GST on this invoice</label>
+     ${cur.gstOn&&!s.gstin?'<p class="note" style="margin:0 0 8px">Add your GSTIN in Settings before issuing a tax invoice.</p>':''}
+     <div id="lines"></div>
+     <div class="bar" style="margin:10px 0 0"><button data-a="addline">+ Add line</button><span class="note">Pick a saved item from the suggestions to fill HSN and rate.</span></div>
+   </div>
+   <div class="card"><h3>Charges and payment</h3><div class="grid">
+     <label>Discount (₹)<input inputmode="decimal" data-f="discount" value="${esc(cur.discount)}"></label>
+     <label>Transport (₹)<input inputmode="decimal" data-f="transport" value="${esc(cur.transport)}"></label>
+     <label>Other charge name<input data-f="otherLabel" placeholder="Labour, installation…" value="${esc(cur.otherLabel)}"></label>
+     <label>Other charge (₹)<input inputmode="decimal" data-f="other" value="${esc(cur.other)}"></label>
+     <label>Amount received (₹)<input inputmode="decimal" data-f="received" value="${esc(cur.received)}"></label>
+     <label class="full">Notes on invoice<textarea data-f="notes" placeholder="Warranty, delivery or work details">${esc(cur.notes)}</textarea></label>
+   </div><div class="tot" id="tot"></div></div>
+   <div class="stick"><button class="pri" data-a="save">Save invoice</button><button class="blue" data-a="savepdf">Save &amp; download PDF</button><a class="btn" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a></div>
+  </div>
+  <div class="pvcol"><p class="note" style="margin:0 0 6px">Live preview (A4)</p><div class="pv" id="pv"><div class="sc" id="sc"></div></div></div></div>`;
+  renderCust();renderLines();update();
+}
+function renderCust(){
+  const c=cur.cust,s=S();
+  $('#custCard').innerHTML=`<h3>Bill to</h3><div class="grid">
+   <label class="full">Saved customer<select id="pickC"><option value="">${st.customers.length?'Choose a saved customer, or type a new one below':'No saved customers yet, type below'}</option>${[...st.customers].sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name)).map(x=>`<option value="${esc(x.id)}"${x.id===cur.custId?' selected':''}>${esc(x.company||x.name)}${x.company&&x.name?' · '+esc(x.name):''}</option>`).join('')}</select></label>
+   <label>Contact name<input data-c="name" value="${esc(c.name)}"></label>
+   <label>Company name<input data-c="company" value="${esc(c.company)}"></label>
+   <label>Phone<input type="tel" data-c="phone" value="${esc(c.phone)}"></label>
+   <label>Customer GSTIN<input data-c="gstin" value="${esc(c.gstin)}" placeholder="Optional"></label>
+   <label class="full">Address<textarea data-c="address">${esc(c.address)}</textarea></label>
+   ${cur.gstOn?`<label class="full">State (place of supply)<select data-c="state">${stOpts(c.state||s.state)}</select></label>`:''}
+  </div>`;
+}
+function renderLines(){
+  const g=cur.gstOn,cl=g?'ln':'ln nogst';
+  $('#lines').innerHTML=`<div class="${cl} hd"><span>Description</span><span>HSN/SAC</span>${g?'<span>GST %</span>':''}<span>Qty</span><span>Unit</span><span>Rate ₹</span><span style="text-align:right">Amount</span><span></span></div>`+
+  cur.lines.map((l,i)=>`<div class="${cl}">
+   <label class="d"><span>Description</span><input list="itemList" data-l="${i}" data-k="d" value="${esc(l.d)}" placeholder="Item or service" aria-label="Description"></label>
+   <label><span>HSN/SAC</span><input data-l="${i}" data-k="hsn" value="${esc(l.hsn)}" aria-label="HSN"></label>
+   ${g?`<label><span>GST %</span><select data-l="${i}" data-k="gst" aria-label="GST rate">${[0,5,12,18,28].map(r=>`<option${num(l.gst)===r?' selected':''}>${r}</option>`).join('')}</select></label>`:''}
+   <label><span>Qty</span><input inputmode="decimal" data-l="${i}" data-k="qty" value="${esc(l.qty)}" aria-label="Quantity"></label>
+   <label><span>Unit</span><input data-l="${i}" data-k="unit" value="${esc(l.unit)}" aria-label="Unit"></label>
+   <label><span>Rate ₹</span><input inputmode="decimal" data-l="${i}" data-k="rate" value="${esc(l.rate)}" aria-label="Rate"></label>
+   <div class="amt" data-amt="${i}"></div>
+   <button class="sm ghost" data-rm="${i}" aria-label="Remove line" ${cur.lines.length<2?'disabled':''}>✕</button></div>`).join('');
+}
+function update(){
+  const c=calc(cur);
+  c.lines.forEach((l,i)=>{const e=document.querySelector(`[data-amt="${i}"]`);if(e)e.textContent=inr(l.amt)});
+  const r=(k,v,cl='')=>`<span class="${cl}">${k}</span><span class="num ${cl}">${v}</span>`;
+  let h=r('Sub total',inr(c.sub));if(c.disc)h+=r('Discount','−'+inr(c.disc));
+  if(cur.gstOn)h+=cur.inter?r('IGST',inr(c.igst)):r('CGST + SGST',inr(c.tax));
+  if(num(cur.transport)||num(cur.other))h+=r('Transport and other',inr(num(cur.transport)+num(cur.other)));
+  if(c.ro)h+=r('Round off',inr(c.ro));
+  h+=r('Total',inr(c.total),'g');if(c.received)h+=r('Balance due',inr(c.bal));
+  $('#tot').innerHTML=h;
+  $('#sc').innerHTML=paper(cur);shrink($('#sc').firstElementChild);fit();
+  const ph=(cur.cust.phone||'').replace(/\D/g,'').slice(-10),s=S();
+  const msg=`Dear ${cur.cust.name||cur.cust.company||'Sir/Madam'},\nInvoice ${cur.no} dated ${dmy(cur.date)} from ${s.name}.\nAmount: ${inr(c.total)}${c.received?`\nBalance due: ${inr(c.bal)}`:''}${cur.due&&c.bal>0?`\nDue by: ${dmy(cur.due)}`:''}\n\nBank: ${s.bankName}, A/c ${s.acc}, IFSC ${s.ifsc}${s.upi?`\nUPI: ${s.upi}`:''}\n\nThank you for your business!`;
+  $('#wa').href=`https://wa.me/${ph.length===10?'91'+ph:''}?text=${encodeURIComponent(msg)}`;
+}
+const ro=new ResizeObserver(fit);
+function shrink(pe){if(!pe)return;const f=pe.querySelector('.fl');if(!f)return;const over=pe.scrollHeight-1123;if(over>0)f.style.height=Math.max(16,f.offsetHeight-over)+'px'}
+function fit(){const pv=$('#pv'),sc=$('#sc');if(!pv||!sc)return;ro.observe(pv);const w=pv.clientWidth-24,k=Math.min(1,w/794);sc.style.transform=`scale(${k})`;sc.style.height='';pv.style.height=(sc.firstElementChild?sc.firstElementChild.offsetHeight*k+24:0)+'px'}
+
+function setInter(){const s=S();cur.inter=!!cur.gstOn&&(cur.cust.state||s.state)!==s.state}
+
+async function saveInv(){
+  const c=cur.cust;
+  if(!(c.name||c.company).trim()){toast('Add the customer name first.');document.querySelector('[data-c="name"]')?.focus();return false}
+  if(!cur.lines.some(l=>l.d&&num(l.qty)*num(l.rate))){toast('Add at least one item with quantity and rate.');return false}
+  if(st.invoices.some(i=>i.id!==cur.id&&i.no.trim()===cur.no.trim())){toast('Invoice no '+cur.no+' is already used. Change it before saving.');return false}
+  const now=Date.now(),ex=st.invoices.find(i=>i.id===cur.id);
+  cur.lines=cur.lines.filter(l=>l.d||num(l.qty)*num(l.rate));
+  // remember customer
+  let cid=cur.custId,known=cid&&st.customers.find(x=>x.id===cid);
+  if(!known){known=st.customers.find(x=>(x.company||'').trim().toLowerCase()===(c.company||'').trim().toLowerCase()&&(x.name||'').trim().toLowerCase()===(c.name||'').trim().toLowerCase());}
+  const cdata={name:c.name||'',company:c.company||'',address:c.address||'',phone:c.phone||'',gstin:c.gstin||'',state:c.state||S().state};
+  if(!known){const nc={id:uid(),...cdata,created:now};await put('customers',nc).catch(()=>{});cur.custId=nc.id}
+  else{cur.custId=known.id;const ch=Object.keys(cdata).some(k=>(known[k]||'')!==cdata[k]);if(ch)await put('customers',{...known,...cdata}).catch(()=>{})}
+  // remember items
+  for(const l of cur.lines){if(!l.d)continue;const it=st.items.find(x=>x.name.trim().toLowerCase()===l.d.trim().toLowerCase());if(!it)await put('items',{id:uid(),name:l.d.trim(),hsn:l.hsn||'',rate:num(l.rate),gst:num(l.gst),unit:l.unit||'',created:now}).catch(()=>{})}
+  const doc={...clone(cur),fy:cur.fy||fyOf(cur.date),created:ex?.created||now,updated:now,biz:S()};
+  try{await put('invoices',doc)}catch(e){return false}
+  dirty=false;renderLines();update();toast('Invoice '+cur.no+' saved.');return true;
+}
+
+async function pdfOf(inv){
+  if(!window.html2canvas||!window.jspdf){toast('PDF tools are still loading. Try again in a moment.');return}
+  if(!dl){toast('Downloads are not available in this view. Open the app in claude.ai on a computer or phone browser.');return}
+  toast('Preparing PDF…');
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px';host.innerHTML=paper(inv);document.body.appendChild(host);
+  try{
+    await document.fonts.ready;shrink(host.firstElementChild);
+    const cv=await html2canvas(host.firstElementChild,{scale:2,backgroundColor:'#ffffff',logging:false});
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),pw=210,ph=297;
+    let w=pw,h=cv.height*pw/cv.width;if(h>ph){w=w*ph/h;h=ph}
+    pdf.addImage(cv.toDataURL('image/jpeg',0.93),'JPEG',(pw-w)/2,0,w,h);
+    const name='Invoice '+String(inv.no).replace(/[\/\\:*?"<>|]+/g,'-')+(inv.cust?.company||inv.cust?.name?' '+(inv.cust.company||inv.cust.name).replace(/[\/\\:*?"<>|]+/g,'').slice(0,40):'')+'.pdf';
+    await dl.save({filename:name,data:pdf.output('blob')});toast('PDF saved.');
+  }catch(e){toast(e&&e.code==='declined'?'Download cancelled.':'Could not create the PDF. Try again.')}
+  finally{host.remove()}
+}
+
+function vCustomers(){
+  const list=[...st.customers].sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name)),e=editC;
+  app.innerHTML=banner()+`<div class="bar"><h2>Customers</h2><button class="pri" data-a="addc">+ Add customer</button></div>
+  ${e?`<div class="card"><h3>${st.customers.some(x=>x.id===e.id)?'Edit customer':'New customer'}</h3><form id="cf" class="grid">
+    <label>Contact name<input name="name" value="${esc(e.name)}"></label><label>Company name<input name="company" value="${esc(e.company)}"></label>
+    <label>Phone<input type="tel" name="phone" value="${esc(e.phone)}"></label><label>GSTIN<input name="gstin" value="${esc(e.gstin)}"></label>
+    <label>State<select name="state">${stOpts(e.state||S().state)}</select></label>
+    <label class="full">Address<textarea name="address">${esc(e.address)}</textarea></label>
+    <div class="bar full" style="margin:0"><button class="pri">Save customer</button><button type="button" data-a="cancelc">Cancel</button></div></form></div>`:''}
+  ${list.length?`<table class="list stack"><thead><tr><th>Customer</th><th>Phone</th><th>GSTIN</th><th class="num">Billed</th><th></th></tr></thead><tbody>${list.map(c=>{const iv=st.invoices.filter(i=>i.custId===c.id),tot=iv.reduce((a,i)=>a+calc(i).total,0),due=iv.reduce((a,i)=>a+Math.max(0,calc(i).bal),0);return`<tr><td><b>${esc(c.company||c.name)}</b>${c.company&&c.name?`<br><small class="note">${esc(c.name)}</small>`:''}</td><td>${esc(c.phone)}</td><td>${esc(c.gstin)}</td><td class="num">${inr0(tot)}${due>0?`<br><small class="note">pending ${inr0(due)}</small>`:''}</td><td><div class="acts"><button class="sm" data-billc="${esc(c.id)}">New invoice</button><button class="sm ghost" data-editc="${esc(c.id)}">Edit</button><button class="sm ghost" data-delc="${esc(c.id)}">Delete</button></div></td></tr>`}).join('')}</tbody></table>`
+  :`<div class="empty">No customers yet. They are added automatically when you save an invoice, or add one here.</div>`}`;
+}
+function vItems(){
+  const list=[...st.items].sort((a,b)=>a.name.localeCompare(b.name)),e=editI;
+  app.innerHTML=banner()+`<div class="bar"><h2>Items and services</h2><button class="pri" data-a="addi">+ Add item</button></div>
+  ${e?`<div class="card"><h3>${st.items.some(x=>x.id===e.id)?'Edit item':'New item'}</h3><form id="if" class="grid">
+    <label class="full">Name<input name="name" value="${esc(e.name)}" required></label>
+    <label>HSN/SAC<input name="hsn" value="${esc(e.hsn)}"></label><label>Rate (₹)<input inputmode="decimal" name="rate" value="${esc(e.rate)}"></label>
+    <label>Unit<input name="unit" value="${esc(e.unit||'Nos')}"></label><label>GST %<select name="gst">${[0,5,12,18,28].map(r=>`<option${num(e.gst??18)===r?' selected':''}>${r}</option>`).join('')}</select></label>
+    <div class="bar full" style="margin:0"><button class="pri">Save item</button><button type="button" data-a="canceli">Cancel</button></div></form></div>`:''}
+  ${list.length?`<table class="list stack"><thead><tr><th>Item</th><th>HSN/SAC</th><th class="num">Rate</th><th>Unit</th><th>GST</th><th></th></tr></thead><tbody>${list.map(i=>`<tr><td><b>${esc(i.name)}</b></td><td>${esc(i.hsn)}</td><td class="num">${inr(num(i.rate))}</td><td>${esc(i.unit)}</td><td>${num(i.gst)}%</td><td><div class="acts"><button class="sm ghost" data-editi="${esc(i.id)}">Edit</button><button class="sm ghost" data-deli="${esc(i.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table>`
+  :`<div class="empty">No items yet. Items you bill are saved automatically, or add your regular products and services here.</div>`}`;
+}
+function vSettings(){
+  const s=S(),f=(k,l,o='')=>`<label${o.includes('full')?' class="full"':''}>${l}<input name="${k}" value="${esc(s[k])}"${o.includes('num')?' inputmode="numeric"':''}></label>`,t=(k,l)=>`<label class="full">${l}<textarea name="${k}">${esc(s[k])}</textarea></label>`;
+  app.innerHTML=banner()+`<div class="bar"><h2>Settings</h2></div><form id="sf2">
+  <div class="card"><h3>Business details</h3><div class="grid">${f('name','Business name','full')}${f('tagline','Line under the name','full')}${t('address','Address')}${f('phone','Phone')}${f('email','Email')}${f('pan','PAN')}<label>Business state<select name="state">${stOpts(s.state)}</select></label></div></div>
+  <div class="card"><h3>GST</h3><label class="chk"><input type="checkbox" name="gstOn"${s.gstOn?' checked':''}> We are GST registered (charge GST on new invoices by default)</label><div class="grid">${f('gstin','Your GSTIN')}</div>${t('declaration','Declaration printed when GST is not charged')}</div>
+  <div class="card"><h3>Invoice numbering and terms</h3><div class="grid">${f('prefix','Invoice prefix')}${f('dueDays','Payment due after (days)','num')}${f('jurisdiction','Jurisdiction line','full')}${t('terms','Terms printed on every invoice (optional)')}</div><p class="note">Numbers run per financial year, like ${esc(s.prefix)}/${fyOf(today())}/001, and restart each April.</p></div>
+  <div class="card"><h3>Bank and UPI</h3><div class="grid">${f('bankName','Bank name')}${f('branch','Branch')}${f('acc','Account number')}${f('ifsc','IFSC')}${f('upi','UPI ID (optional)')}</div></div>
+  <div class="stick"><button class="pri">Save settings</button></div></form>
+  <div class="card" style="margin-top:16px"><h3>Backup</h3><p class="note" style="margin-top:0">Download all invoices, customers, items and settings as one file, or restore from a backup.</p><div class="bar" style="margin:0"><button data-a="export">Download backup</button><button data-a="import">Restore from backup</button></div></div>`;
+}
+
+/* ---------- events ---------- */
+function go(v){view=v;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
+function route(){const h=location.hash.slice(1);if(h==='new'&&cur&&!dirty&&st.invoices.some(i=>i.id===cur.id))cur=null;view=['invoices','new','customers','items','settings'].includes(h)?h:'invoices';render()}
+window.addEventListener('hashchange',route);
+
+app.addEventListener('input',e=>{
+  if(view!=='new'||!cur)return;const t=e.target;
+  if(t.dataset.f){cur[t.dataset.f]=t.value;if(t.dataset.f==='no')cur.autoNo=false;if(t.dataset.f==='date'&&cur.autoNo&&!st.invoices.some(i=>i.id===cur.id)&&t.value){Object.assign(cur,nextNo(t.value));const n=document.querySelector('[data-f="no"]');if(n)n.value=cur.no;const s=S();if(s.dueDays){cur.due=addDays(t.value,num(s.dueDays));const d=document.querySelector('[data-f="due"]');if(d)d.value=cur.due}}}
+  else if(t.dataset.c){cur.cust[t.dataset.c]=t.value;if(t.dataset.c==='state')setInter()}
+  else if(t.dataset.l!==undefined){const l=cur.lines[+t.dataset.l];l[t.dataset.k]=t.value;
+    if(t.dataset.k==='d'){const it=st.items.find(x=>x.name===t.value);if(it){Object.assign(l,{hsn:it.hsn||'',rate:it.rate,gst:it.gst??l.gst,unit:it.unit||l.unit});renderLines();const n=document.querySelector(`[data-l="${t.dataset.l}"][data-k="qty"]`);n&&n.focus();n&&n.select()}}}
+  else return;
+  dirty=true;update();
+});
+app.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='pickC'){const c=st.customers.find(x=>x.id===t.value);if(c){cur.custId=c.id;cur.cust={name:c.name,company:c.company,address:c.address,phone:c.phone,gstin:c.gstin,state:c.state||S().state};setInter();renderCust();dirty=true;update()}}
+  else if(t.id==='gstOn'){cur.gstOn=t.checked;setInter();vEditor();dirty=true}
+  else if(t.id==='sf'){flt.s=t.value;vInvoices()}
+});
+app.addEventListener('keyup',e=>{if(e.target.id==='q'){flt.q=e.target.value;const p=e.target.selectionStart;vInvoices();const q=$('#q');q.focus();q.setSelectionRange(p,p)}});
+app.addEventListener('submit',async e=>{
+  e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));
+  if(e.target.id==='cf'){if(!(fd.name||fd.company).trim()){toast('Enter a contact or company name.');return}await put('customers',{...editC,...fd}).catch(()=>{});editC=null;toast('Customer saved.');vCustomers()}
+  if(e.target.id==='if'){if(!fd.name.trim()){toast('Enter the item name.');return}await put('items',{...editI,...fd,name:fd.name.trim(),rate:num(fd.rate),gst:num(fd.gst)}).catch(()=>{});editI=null;toast('Item saved.');vItems()}
+  if(e.target.id==='sf2'){const n={...S(),...fd,gstOn:!!fd.gstOn,dueDays:num(fd.dueDays),prefix:(fd.prefix||'INV').trim()};await put('config',n).then(()=>toast('Settings saved.')).catch(()=>{});vSettings()}
+});
+app.addEventListener('click',async e=>{
+  const b=e.target.closest('button,tr[data-open]');if(!b)return;const d=b.dataset;
+  if(d.a==='new'){if(!dirty)cur=null;go('new')}
+  else if(d.a==='discard'){if(dirty&&!(await ask('Discard unsaved changes to this invoice?','Discard')))return;cur=null;dirty=false;go('invoices')}
+  else if(d.a==='addline'){cur.lines.push({d:'',hsn:'',gst:18,qty:1,unit:'Nos',rate:''});renderLines();update();document.querySelector(`[data-l="${cur.lines.length-1}"][data-k="d"]`).focus()}
+  else if(d.rm!==undefined){cur.lines.splice(+d.rm,1);renderLines();dirty=true;update()}
+  else if(d.a==='save'){if(await saveInv()){}}
+  else if(d.a==='savepdf'){if(await saveInv())await pdfOf(cur)}
+  else if(d.pdf){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.pdf);i&&pdfOf(i)}
+  else if(d.paid){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.paid);if(i){await put('invoices',{...i,received:calc(i).total,updated:Date.now()}).catch(()=>{});toast(i.no+' marked as paid.');vInvoices()}}
+  else if(d.dup){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.dup);if(i){const n=blank();cur={...clone(i),id:n.id,fy:n.fy,seq:n.seq,no:n.no,autoNo:true,date:n.date,due:n.due,received:'',orderNo:'',orderDate:''};delete cur.biz;delete cur.created;delete cur.updated;dirty=true;go('new')}}
+  else if(d.delinv){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.delinv);if(i&&await ask(`Delete invoice ${i.no}? This cannot be undone.`)){await del('invoices',i.id);toast('Invoice deleted.');vInvoices()}}
+  else if(d.open){const i=st.invoices.find(x=>x.id===d.open);if(i){cur=clone(i);delete cur.biz;cur.autoNo=false;dirty=false;go('new')}}
+  else if(d.a==='addc'){editC={id:uid(),name:'',company:'',phone:'',gstin:'',address:'',state:S().state};vCustomers()}
+  else if(d.editc){editC=clone(st.customers.find(x=>x.id===d.editc));vCustomers()}
+  else if(d.a==='cancelc'){editC=null;vCustomers()}
+  else if(d.delc){const c=st.customers.find(x=>x.id===d.delc);if(c&&await ask(`Delete customer ${c.company||c.name}? Their past invoices stay saved.`)){await del('customers',c.id);vCustomers()}}
+  else if(d.billc){const c=st.customers.find(x=>x.id===d.billc);cur=blank(c);dirty=false;go('new')}
+  else if(d.a==='addi'){editI={id:uid(),name:'',hsn:'',rate:'',unit:'Nos',gst:18};vItems()}
+  else if(d.editi){editI=clone(st.items.find(x=>x.id===d.editi));vItems()}
+  else if(d.a==='canceli'){editI=null;vItems()}
+  else if(d.deli){const i=st.items.find(x=>x.id===d.deli);if(i&&await ask(`Delete item ${i.name}?`)){await del('items',i.id);vItems()}}
+  else if(d.a==='export'){if(!dl){toast('Downloads are not available in this view.');return}try{await dl.save({filename:'harshada-billing-backup-'+today()+'.json',data:JSON.stringify({version:1,exported:today(),...st},null,1)});toast('Backup saved.')}catch(err){toast(err&&err.code==='declined'?'Download cancelled.':'Could not save the backup.')}}
+  else if(d.a==='import'){$('#importFile').click()}
+});
+$('#importFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let data;try{data=JSON.parse(await f.text())}catch(err){toast('That file is not a valid backup.');return}
+  const n=['customers','items','invoices'].reduce((a,k)=>a+(Array.isArray(data[k])?data[k].length:0),0);
+  if(!n&&!data.config){toast('No data found in that file.');return}
+  if(!(await ask(`Restore ${n} records from this backup? Records with the same id will be replaced.`,'Restore')))return;
+  toast('Restoring…');
+  for(const k of ['customers','items','invoices'])for(const r of (Array.isArray(data[k])?data[k]:[]))if(r&&typeof r==='object'&&typeof r.id==='string'&&/^[\w.~:@+-]{1,100}$/.test(r.id))await put(k,r).catch(()=>{});
+  if(data.config&&typeof data.config==='object')await put('config',data.config).catch(()=>{});
+  toast('Backup restored.');render();
+});
+
+route();boot();
+}
+</script>
+</body>
+</html>
