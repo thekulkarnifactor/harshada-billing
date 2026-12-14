@@ -145,7 +145,7 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script>
 {
 const $=s=>document.querySelector(s), app=$('#app');
@@ -225,7 +225,8 @@ async function boot(){
   try{dl=window.claude?await claude.use('downloads'):{save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:'saved'}}}}catch(e){dl=null}
   if(!window.claude)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if(!d&&!window.claude){const c=sbCfg();if(c&&window.supabase){clearTimeout(t);try{sb=window.supabase.createClient(c.url,c.key);const{data}=await sb.auth.getSession();sbUser=data.session?.user||null}catch(e){sb=null}
-    if(sb){sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){sbUser=null;mode='login';render()}else if(ses)sbUser=ses.user});if(sbUser){afterLogin()}else{mode='login';render()}return}}}
+    if(sb){sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){sbUser=null;mode='login';render()}else if(ses)sbUser=ses.user});if(sbUser){afterLogin()}else{mode='login';render()}return}}
+    if(c&&!sb){clearTimeout(t);mode='login';loginErr='Could not load the sign-in system. Check your internet connection and reload the page.';render();return}}
   if(!d){clearTimeout(t);startLocal();return}
   db=d;mode='db';let pending=4;
   const done=fc=>{if(!fc&&pending>0){pending--;if(!pending){clearTimeout(t);loadNote=''}}onData()};
