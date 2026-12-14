@@ -144,6 +144,8 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s), app=$('#app');
@@ -175,19 +177,55 @@ const LK='he-billing-v1';
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(st))}catch(e){}};
 async function put(col,obj){
   if(col==='config'){st.config=clone(obj)}else{const a=st[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=clone(obj);else a.push(clone(obj))}
+  if(mode==='sb'){const{error}=await sb.from('records').upsert({owner:sbUser.id,col,id:col==='config'?'business':obj.id,data:clone(obj),updated_at:new Date().toISOString()},{onConflict:'owner,col,id'});if(error){toast('Could not save to the cloud: '+(error.message||'check your connection')+'.');throw error}return}
   if(mode==='db'){try{await db.doc(col==='config'?'config/business':col+'/'+obj.id).set(clone(obj))}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage is full. Delete some old invoices and try again.':'Could not save. Check your connection and try again.');throw e}}
   else saveLocal();
 }
 async function del(col,id){
   st[col]=st[col].filter(x=>x.id!==id);
+  if(mode==='sb'){const{error}=await sb.from('records').delete().match({owner:sbUser.id,col,id});if(error)toast('Could not delete. Try again.');return}
   if(mode==='db'){try{await db.doc(col+'/'+id).delete()}catch(e){toast('Could not delete. Try again.')}}else saveLocal();
 }
+let sb=null,sbUser=null;
+const sbCfg=()=>{const c=window.HE_SUPABASE||{};if(c.url&&c.key)return c;try{const l=JSON.parse(localStorage.getItem('he-sb')||'null');if(l&&l.url&&l.key)return l}catch(e){}return null};
+async function sbLoad(){
+  const n={customers:[],items:[],invoices:[],config:null};
+  for(let f=0;;f+=1000){const{data,error}=await sb.from('records').select('col,id,data').order('col').order('id').range(f,f+999);if(error)throw error;
+    for(const r of data){if(r.col==='config')n.config=r.data;else if(n[r.col])n[r.col].push({...r.data,id:r.id})}if(data.length<1000)break}
+  Object.assign(st,n);ready=true;refreshItemList();
+}
+async function afterLogin(){
+  mode='wait';loadNote='Loading your invoices from the cloud…';render();
+  try{await sbLoad()}catch(e){mode='login';loginErr='Signed in, but could not load data: '+(e.message||e)+'. Check that the database setup script was run.';render();return}
+  mode='sb';loadNote='';render();
+  let loc=null;try{loc=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
+  const key='he-imported-'+sbUser.id;
+  if(loc&&!localStorage.getItem(key)){
+    const n=['customers','items','invoices'].reduce((a,k)=>a+(Array.isArray(loc[k])?loc[k].filter(r=>!st[k].some(x=>x.id===r.id)).length:0),0);
+    if(n||(loc.config&&!st.config)){
+      if(await ask(`This device has ${n} saved record${n===1?'':'s'} (invoices, customers and items) that are not in your cloud account yet. Upload them now?`,'Upload')){
+        toast('Uploading…');for(const k of ['customers','items','invoices'])for(const r of (loc[k]||[]))if(r&&r.id&&!st[k].some(x=>x.id===r.id))await put(k,r).catch(()=>{});
+        if(loc.config&&!st.config)await put('config',loc.config).catch(()=>{});toast('Uploaded to the cloud.');render()}
+    }
+    try{localStorage.setItem(key,'1')}catch(e){}
+  }
+}
+let loginErr='';
+function vLogin(){
+  app.innerHTML=`<div class="card" style="max-width:440px;margin:30px auto"><h3>Sign in</h3><p class="note" style="margin-top:0">Your invoices are saved in your Supabase account and sync across your phone and computer.</p>
+  <form id="lg" class="grid" style="grid-template-columns:minmax(0,1fr)"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+  ${loginErr?`<p style="color:var(--red2);margin:0">${esc(loginErr)}</p>`:''}<button class="pri">Sign in</button></form>
+  ${window.HE_SUPABASE&&window.HE_SUPABASE.url?'':'<p class="note"><button class="sm ghost" data-a="sbreset">Use without cloud on this device</button></p>'}</div>`;
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode==='sb'&&view!=='new')sbLoad().then(render).catch(()=>{})});
 function startLocal(){mode='local';try{const d=JSON.parse(localStorage.getItem(LK)||'null');if(d)Object.assign(st,d)}catch(e){}render()}
 async function boot(){
   const t=setTimeout(()=>{if(mode==='wait'){loadNote='Still connecting to your saved data…';render()}},10000);
   let d=null;try{d=window.claude&&await claude.use('db')}catch(e){}
   try{dl=window.claude?await claude.use('downloads'):{save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:'saved'}}}}catch(e){dl=null}
   if(!window.claude)try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  if(!d&&!window.claude){const c=sbCfg();if(c&&window.supabase){clearTimeout(t);try{sb=window.supabase.createClient(c.url,c.key);const{data}=await sb.auth.getSession();sbUser=data.session?.user||null}catch(e){sb=null}
+    if(sb){sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){sbUser=null;mode='login';render()}else if(ses)sbUser=ses.user});if(sbUser){afterLogin()}else{mode='login';render()}return}}}
   if(!d){clearTimeout(t);startLocal();return}
   db=d;mode='db';let pending=4;
   const done=fc=>{if(!fc&&pending>0){pending--;if(!pending){clearTimeout(t);loadNote=''}}onData()};
@@ -300,6 +338,7 @@ function blank(cust){const s=S(),d=today(),n=nextNo(d);return{id:uid(),...n,auto
 /* ---------- views ---------- */
 function render(){
   for(const a of document.querySelectorAll('#nav a'))a.getAttribute('href')==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  if(mode==='login'){vLogin();return}
   if(mode==='wait'||(mode==='db'&&!ready)){app.innerHTML=`<p class="note">${esc(loadNote||'Loading your invoices…')}</p>`;return}
   ({invoices:vInvoices,new:vEditor,customers:vCustomers,items:vItems,settings:vSettings}[view]||vInvoices)();
 }
@@ -468,6 +507,8 @@ function vSettings(){
   <div class="card"><h3>Invoice numbering and terms</h3><div class="grid">${f('prefix','Invoice prefix')}${f('dueDays','Payment due after (days)','num')}${f('jurisdiction','Jurisdiction line','full')}${t('terms','Terms printed on every invoice (optional)')}</div><p class="note">Numbers run per financial year, like ${esc(s.prefix)}/${fyOf(today())}/001, and restart each April.</p></div>
   <div class="card"><h3>Bank and UPI</h3><div class="grid">${f('bankName','Bank name')}${f('branch','Branch')}${f('acc','Account number')}${f('ifsc','IFSC')}${f('upi','UPI ID (optional)')}</div></div>
   <div class="stick"><button class="pri">Save settings</button></div></form>
+  ${window.claude?'':mode==='sb'?`<div class="card" style="margin-top:16px"><h3>Cloud account</h3><p style="margin-top:0">Signed in as <b>${esc(sbUser?.email)}</b>. Invoices are saved in Supabase and sync across devices.</p><button data-a="signout">Sign out</button></div>`
+  :`<div class="card" style="margin-top:16px"><h3>Cloud sync (Supabase)</h3><p class="note" style="margin-top:0">Paste your Supabase project URL and publishable (anon) key to save invoices online and use them on any device.</p><form id="sbf" class="grid"><label>Project URL<input name="url" placeholder="https://xxxx.supabase.co"></label><label>Publishable / anon key<input name="key" placeholder="sb_publishable_… or eyJ…"></label><div class="full"><button class="blue">Connect</button></div></form></div>`}
   <div class="card" style="margin-top:16px"><h3>Backup</h3><p class="note" style="margin-top:0">Download all invoices, customers, items and settings as one file, or restore from a backup.</p><div class="bar" style="margin:0"><button data-a="export">Download backup</button><button data-a="import">Restore from backup</button></div></div>`;
 }
 
@@ -496,6 +537,8 @@ app.addEventListener('submit',async e=>{
   e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));
   if(e.target.id==='cf'){if(!(fd.name||fd.company).trim()){toast('Enter a contact or company name.');return}await put('customers',{...editC,...fd}).catch(()=>{});editC=null;toast('Customer saved.');vCustomers()}
   if(e.target.id==='if'){if(!fd.name.trim()){toast('Enter the item name.');return}await put('items',{...editI,...fd,name:fd.name.trim(),rate:num(fd.rate),gst:num(fd.gst)}).catch(()=>{});editI=null;toast('Item saved.');vItems()}
+  if(e.target.id==='lg'){loginErr='';const b=e.target.querySelector('button.pri');b.disabled=true;const{data,error}=await sb.auth.signInWithPassword({email:fd.email.trim(),password:fd.password});if(error){loginErr=error.message||'Could not sign in.';vLogin();return}sbUser=data.user;afterLogin();return}
+  if(e.target.id==='sbf'){const url=(fd.url||'').trim().replace(/\/+$/,''),key=(fd.key||'').trim();if(!/^https:\/\/[\w.-]+$/.test(url)||key.length<20){toast('Check the URL (starts with https://) and the key.');return}try{localStorage.setItem('he-sb',JSON.stringify({url,key}))}catch(err){}location.reload();return}
   if(e.target.id==='sf2'){const n={...S(),...fd,gstOn:!!fd.gstOn,dueDays:num(fd.dueDays),prefix:(fd.prefix||'INV').trim()};await put('config',n).then(()=>toast('Settings saved.')).catch(()=>{});vSettings()}
 });
 app.addEventListener('click',async e=>{
@@ -520,6 +563,8 @@ app.addEventListener('click',async e=>{
   else if(d.editi){editI=clone(st.items.find(x=>x.id===d.editi));vItems()}
   else if(d.a==='canceli'){editI=null;vItems()}
   else if(d.deli){const i=st.items.find(x=>x.id===d.deli);if(i&&await ask(`Delete item ${i.name}?`)){await del('items',i.id);vItems()}}
+  else if(d.a==='signout'){if(await ask('Sign out of your cloud account on this device?','Sign out')){await sb.auth.signOut();}}
+  else if(d.a==='sbreset'){try{localStorage.removeItem('he-sb')}catch(err){}if(window.HE_SUPABASE&&window.HE_SUPABASE.url){toast('Cloud is set up for this site. Sign in to continue.');return}location.reload()}
   else if(d.a==='export'){if(!dl){toast('Downloads are not available in this view.');return}try{await dl.save({filename:'harshada-billing-backup-'+today()+'.json',data:JSON.stringify({version:1,exported:today(),...st},null,1)});toast('Backup saved.')}catch(err){toast(err&&err.code==='declined'?'Download cancelled.':'Could not save the backup.')}}
   else if(d.a==='import'){$('#importFile').click()}
 });
