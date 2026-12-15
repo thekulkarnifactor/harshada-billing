@@ -546,7 +546,7 @@ function vBills(){
   const tot=all.reduce((a,b)=>a+num(b.amount),0),pend=all.filter(b=>!b.paid).reduce((a,b)=>a+num(b.amount),0);
   app.innerHTML=banner()+`<div class="bar"><h2>Old bills</h2><button class="pri" data-a="addbills">+ Upload bill photos</button></div>
   <p class="note" style="margin-top:0">Add photos of bills you made before this app. Type the bill details under each photo so you can search them. Changes save by themselves.${mode==='local'?' Photos are kept in this browser only and space is limited. Sign in to save them online.':''}</p>
-  ${all.length?`<div class="stats"><div class="stat"><span>Old bills</span><strong>${all.length}</strong><small>photos saved</small></div><div class="stat"><span>Total of old bills</span><strong>${inr0(tot)}</strong><small>from amounts you typed</small></div><div class="stat r"><span>Not yet paid</span><strong>${inr0(pend)}</strong><small>${(n=>n+' bill'+(n===1?'':'s'))(all.filter(b=>!b.paid&&num(b.amount)).length)}</small></div></div>
+  ${all.length?`<p style="margin:0 0 12px"><b>${all.length}</b> old bill${all.length===1?'':'s'} · total <b>${inr0(tot)}</b> · not yet paid <b>${inr0(pend)}</b></p>
   <div class="bar"><input id="bq" type="search" placeholder="Search by bill no, customer or note" value="${esc(billQ)}" style="flex:1 1 260px;width:auto"></div>
   <div class="bills">${list.map(b=>{const u=billSrc(b);return`<div class="bill"><div class="ph" data-ph="${esc(b.id)}">${u?`<img src="${esc(u)}" alt="Bill photo" loading="lazy">`:'Loading photo…'}</div>
    <div class="grid">
