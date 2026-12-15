@@ -2,7 +2,15 @@
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#40679a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HE Billing">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Harshada Enterprises billing</title>
 <meta name="claude:search" content="A billing and invoicing app for a small Indian business. Create invoices with line items, HSN codes, optional GST (CGST/SGST or IGST), transport charges, rounding and the amount in words in Indian rupees, then download them as A4 PDFs. Keeps a saved list of customers, items and past invoices with paid and unpaid status, like a simple GST billing or invoice maker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,6 +46,19 @@ header{background:var(--blue);color:#fff}
 nav{display:flex;gap:2px;overflow-x:auto;margin-left:auto}
 nav a{flex:none;color:#fff;opacity:.82;text-decoration:none;padding:12px 14px;font-weight:600;font-size:15px;border-radius:8px 8px 0 0}
 nav a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
+nav svg{display:none}
+@media(max-width:760px){
+ .top{padding:10px 14px 10px}.brand{padding-bottom:0}.brand h1{font-size:20px}.brand p{display:none}
+ nav#nav{position:fixed;left:0;right:0;bottom:0;margin:0;display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:var(--blue);padding:0 0 env(safe-area-inset-bottom);z-index:12;box-shadow:0 -2px 10px #0003;overflow:visible}
+ nav#nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;font-size:11px;font-weight:600;border-radius:0;opacity:.85;min-height:54px;justify-content:center}
+ nav#nav a[aria-current=page]{background:#ffffff26;color:#fff}
+ nav svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+ nav .lg{display:none}
+ main{padding:14px 14px calc(90px + env(safe-area-inset-bottom))}
+ .stick{bottom:calc(54px + env(safe-area-inset-bottom))}
+ #toast{bottom:calc(70px + env(safe-area-inset-bottom))}
+ .stats{grid-template-columns:1fr 1fr;gap:8px}.stat{padding:10px 12px}.stat strong{font-size:22px}.stat span,.stat small{font-size:12px}
+}
 main{max-width:1320px;margin:auto;padding:22px 20px 60px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
 .bar h2{font-size:28px;margin-right:auto}
@@ -142,7 +163,7 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 <header><div class="top">
   <div class="brand"><h1><b>HE</b>Billing</h1><p>Harshada Enterprises · invoices, customers and items</p></div>
   <nav id="nav">
-    <a href="#invoices">Invoices</a><a href="#new">New invoice</a><a href="#customers">Customers</a><a href="#items">Items</a><a href="#bills">Old bills</a><a href="#settings">Settings</a>
+    <a href="#invoices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/></svg><span>Invoices</span></a><a href="#new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New<span class="lg"> invoice</span></span></a><a href="#customers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Customers</span></a><a href="#items"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8l-9-5-9 5v8l9 5zM3.3 7 12 12l8.7-5M12 22V12"/></svg><span>Items</span></a><a href="#bills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg><span>Old bills</span></a><a href="#settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4z"/></svg><span>Settings</span></a>
   </nav>
 </div></header>
 <main id="app"><p class="note">Loading your invoices…</p></main>
@@ -226,7 +247,7 @@ async function afterLogin(){
 }
 let loginErr='';
 function vLogin(){
-  app.innerHTML=`<div class="card" style="max-width:440px;margin:30px auto"><h3>Sign in</h3><p class="note" style="margin-top:0">Your invoices are saved in your Supabase account and sync across your phone and computer.</p>
+  app.innerHTML=iosTip()+`<div class="card" style="max-width:440px;margin:30px auto"><h3>Sign in</h3><p class="note" style="margin-top:0">Your invoices are saved online and are the same on every phone and computer you sign in on.</p>
   <form id="lg" class="grid" style="grid-template-columns:minmax(0,1fr)"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label>
   ${loginErr?`<p style="color:var(--red2);margin:0">${esc(loginErr)}</p>`:''}<button class="pri">Sign in</button></form>
   ${window.HE_SUPABASE&&window.HE_SUPABASE.url?'':'<p class="note"><button class="sm ghost" data-a="sbreset">Use without cloud on this device</button></p>'}</div>`;
@@ -345,7 +366,9 @@ function paper(inv){
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 function ask(msg,yes='Delete'){return new Promise(res=>{$('#mtext').textContent=msg;$('#myes').textContent=yes;const m=$('#modal');m.classList.add('on');$('#myes').focus();const end=v=>{m.classList.remove('on');$('#myes').onclick=$('#mno').onclick=null;res(v)};$('#myes').onclick=()=>end(true);$('#mno').onclick=()=>end(false)})}
 function refreshItemList(){$('#itemList').innerHTML=st.items.map(i=>`<option value="${esc(i.name)}"></option>`).join('')}
-const banner=()=>(mode==='local'&&!window.claude?'<div class="banner">Invoices are saved in this browser on this device. Use Settings → Download backup now and then, and Restore from backup to move them to another device.</div>':mode==='local'?'<div class="banner">Saved on this device only. Open this app from claude.ai while signed in to keep invoices in your account.</div>':'')+(loadNote?`<div class="banner">${esc(loadNote)}</div>`:'');
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const iosTip=()=>isIOS&&!standalone&&!window.claude&&!localStorage.getItem('he-ios-tip')?`<div class="banner" id="iosTip"><b>Use this like an app:</b> tap the Share button <svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8"/></svg> in Safari, then <b>Add to Home Screen</b>. <button class="sm ghost" data-a="hidetip">OK</button></div>`:'';
+const banner=()=>iosTip()+(mode==='local'&&!window.claude?'<div class="banner">Invoices are saved in this browser on this device. Use Settings → Download backup now and then, and Restore from backup to move them to another device.</div>':mode==='local'?'<div class="banner">Saved on this device only. Open this app from claude.ai while signed in to keep invoices in your account.</div>':'')+(loadNote?`<div class="banner">${esc(loadNote)}</div>`:'');
 const sorted=()=>[...st.invoices].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.seq||0)-(a.seq||0)||(b.created||0)-(a.created||0));
 
 function nextNo(date){const fy=fyOf(date),seqs=st.invoices.filter(i=>i.fy===fy).map(i=>i.seq||0),seq=(seqs.length?Math.max(...seqs):0)+1;return{fy,seq,no:`${S().prefix}/${fy}/${String(seq).padStart(3,'0')}`}}
@@ -633,6 +656,7 @@ app.addEventListener('click',async e=>{
   else if(d.a==='savepdf'){if(await saveInv())await pdfOf(cur)}
   else if(d.a==='wa'){if(await saveInv())await shareWa(cur)}
   else if(d.wa){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.wa);i&&shareWa(i)}
+  else if(d.a==='hidetip'){try{localStorage.setItem('he-ios-tip','1')}catch(err){}$('#iosTip')?.remove()}
   else if(d.a==='sign'){$('#signFile').click()}
   else if(d.a==='rmsign'){if(await ask('Remove your signature from invoices?','Remove')){const n={...S()};delete n.sign;await put('config',n).catch(()=>{});vSettings()}}
   else if(d.a==='addbills'){$('#billFiles').click()}
@@ -708,6 +732,7 @@ $('#importFile').addEventListener('change',async e=>{
 });
 
 route();boot();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
