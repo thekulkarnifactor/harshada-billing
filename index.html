@@ -17,6 +17,8 @@ h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-height:44px}
 textarea{min-height:76px;resize:vertical}
+textarea.ag{min-height:44px;resize:none;overflow:hidden;line-height:1.35}
+.ln{align-items:start}.ln .amt{align-self:center}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #6d9be0;outline-offset:1px}
 label{display:block;font-size:13px;color:var(--mute);font-weight:500}
 label>input,label>select,label>textarea{margin-top:4px;color:var(--ink);font-weight:400}
@@ -274,7 +276,7 @@ const amtWords=t=>{const r=Math.floor(Math.abs(t)),p=Math.round((Math.abs(t)-r)*
 function paper(inv){
   const s=inv.biz||S(),c=calc(inv),cu=inv.cust||{},g=inv.gstOn,U=v=>esc(String(v||'').toUpperCase());
   const lines=c.lines.filter(l=>l.d||l.amt);
-  const rows=lines.map(l=>`<tr><td>${esc(l.d)}</td><td class="c">${esc(l.hsn)}</td><td class="c">${g?num(l.gst)+'%':''}</td><td class="c">${esc(l.qty)}${l.unit&&l.unit!=='Nos'?' '+esc(l.unit):''}</td><td class="r">${l.rate===''&&!l.amt?'':nf.format(num(l.rate))}</td><td class="r">${l.amt?nf.format(l.amt):''}</td></tr>`).join('');
+  const rows=lines.map(l=>`<tr><td style="white-space:pre-line">${esc(l.d)}</td><td class="c">${esc(l.hsn)}</td><td class="c">${g?num(l.gst)+'%':''}</td><td class="c">${esc(l.qty)}${l.unit&&l.unit!=='Nos'?' '+esc(l.unit):''}</td><td class="r">${l.rate===''&&!l.amt?'':nf.format(num(l.rate))}</td><td class="r">${l.amt?nf.format(l.amt):''}</td></tr>`).join('');
   const fill=Math.max(60,400-lines.length*24);
   const adr=String(cu.address||'').split('\n'),a1=adr.shift()||'',a2=adr.join(', ');
   const tr=(k,v,cl='')=>`<tr${cl?` class="${cl}"`:''}><td>${k}</td><td>${v}</td></tr>`,m=n=>nf.format(n);
@@ -390,7 +392,7 @@ function vEditor(){
      <label class="chk"><input type="checkbox" id="gstOn"${cur.gstOn?' checked':''}> Charge GST on this invoice</label>
      ${cur.gstOn&&!s.gstin?'<p class="note" style="margin:0 0 8px">Add your GSTIN in Settings before issuing a tax invoice.</p>':''}
      <div id="lines"></div>
-     <div class="bar" style="margin:10px 0 0"><button data-a="addline">+ Add line</button><span class="note">Pick a saved item from the suggestions to fill HSN and rate.</span></div>
+     <div class="bar" style="margin:10px 0 0"><button data-a="addline">+ Add line</button>${st.items.length?`<select id="addItem" style="flex:1 1 220px;width:auto"><option value="">+ Add a saved item</option>${[...st.items].sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>`:''}</div>
    </div>
    <div class="card"><h3>Charges and payment</h3><div class="grid">
      <label>Discount (₹)<input inputmode="decimal" data-f="discount" value="${esc(cur.discount)}"></label>
@@ -403,8 +405,10 @@ function vEditor(){
    <div class="stick"><button class="pri" data-a="save">Save invoice</button><button class="blue" data-a="savepdf">Save &amp; download PDF</button><button data-a="wa">Send PDF on WhatsApp</button></div>
   </div>
   <div class="pvcol"><p class="note" style="margin:0 0 6px">Live preview (A4)</p><div class="pv" id="pv"><div class="sc" id="sc"></div></div></div></div>`;
-  renderCust();renderLines();update();
+  renderCust();renderLines();update();agAll();
 }
+const ag=el=>{if(!el||el.tagName!=='TEXTAREA')return;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'};
+const agAll=()=>document.querySelectorAll('#app textarea').forEach(ag);
 function renderCust(){
   const c=cur.cust,s=S();
   $('#custCard').innerHTML=`<h3>Bill to</h3><div class="grid">
@@ -415,24 +419,24 @@ function renderCust(){
    <label>Customer GSTIN<input data-c="gstin" value="${esc(c.gstin)}" placeholder="Optional"></label>
    <label class="full">Address<textarea data-c="address">${esc(c.address)}</textarea></label>
    ${cur.gstOn?`<label class="full">State (place of supply)<select data-c="state">${stOpts(c.state||s.state)}</select></label>`:''}
-  </div>`;
+  </div>`;agAll();
 }
 function renderLines(){
   const g=cur.gstOn,cl=g?'ln':'ln nogst';
   $('#lines').innerHTML=`<div class="${cl} hd"><span>Description</span><span>HSN/SAC</span>${g?'<span>GST %</span>':''}<span>Qty</span><span>Unit</span><span>Rate ₹</span><span style="text-align:right">Amount</span><span></span></div>`+
   cur.lines.map((l,i)=>`<div class="${cl}">
-   <label class="d"><span>Description</span><input list="itemList" data-l="${i}" data-k="d" value="${esc(l.d)}" placeholder="Item or service" aria-label="Description"></label>
+   <label class="d"><span>Description</span><textarea class="ag" rows="1" data-l="${i}" data-k="d" placeholder="Item or service" aria-label="Description">${esc(l.d)}</textarea></label>
    <label><span>HSN/SAC</span><input data-l="${i}" data-k="hsn" value="${esc(l.hsn)}" aria-label="HSN"></label>
    ${g?`<label><span>GST %</span><select data-l="${i}" data-k="gst" aria-label="GST rate">${[0,5,12,18,28].map(r=>`<option${num(l.gst)===r?' selected':''}>${r}</option>`).join('')}</select></label>`:''}
    <label><span>Qty</span><input inputmode="decimal" data-l="${i}" data-k="qty" value="${esc(l.qty)}" aria-label="Quantity"></label>
    <label><span>Unit</span><input data-l="${i}" data-k="unit" value="${esc(l.unit)}" aria-label="Unit"></label>
    <label><span>Rate ₹</span><input inputmode="decimal" data-l="${i}" data-k="rate" value="${esc(l.rate)}" aria-label="Rate"></label>
    <div class="amt" data-amt="${i}"></div>
-   <button class="sm ghost" data-rm="${i}" aria-label="Remove line" ${cur.lines.length<2?'disabled':''}>✕</button></div>`).join('');
+   <button class="sm ghost" data-rm="${i}" aria-label="Remove line" ${cur.lines.length<2?'disabled':''}>✕</button></div>`).join('');agAll();
 }
 function update(){
   const c=calc(cur);
-  c.lines.forEach((l,i)=>{const e=document.querySelector(`[data-amt="${i}"]`);if(e)e.textContent=inr(l.amt)});
+  c.lines.forEach((l,i)=>{const e=document.querySelector(`[data-amt="${i}"]`);if(e)e.textContent=l.amt||String(l.rate??'')!==''?inr(l.amt):''});
   const r=(k,v,cl='')=>`<span class="${cl}">${k}</span><span class="num ${cl}">${v}</span>`;
   let h=r('Sub total',inr(c.sub));if(c.disc)h+=r('Discount','−'+inr(c.disc));
   if(cur.gstOn)h+=cur.inter?r('IGST',inr(c.igst)):r('CGST + SGST',inr(c.tax));
@@ -585,6 +589,7 @@ function route(){const h=location.hash.slice(1);if(h==='new'&&cur&&!dirty&&st.in
 window.addEventListener('hashchange',route);
 
 app.addEventListener('input',e=>{
+  ag(e.target);
   if(view!=='new'||!cur)return;const t=e.target;
   if(t.dataset.f){cur[t.dataset.f]=t.value;if(t.dataset.f==='no')cur.autoNo=false;if(t.dataset.f==='date'&&cur.autoNo&&!st.invoices.some(i=>i.id===cur.id)&&t.value){Object.assign(cur,nextNo(t.value));const n=document.querySelector('[data-f="no"]');if(n)n.value=cur.no;const s=S();if(s.dueDays){cur.due=addDays(t.value,num(s.dueDays));const d=document.querySelector('[data-f="due"]');if(d)d.value=cur.due}}}
   else if(t.dataset.c){cur.cust[t.dataset.c]=t.value;if(t.dataset.c==='state')setInter()}
@@ -598,6 +603,7 @@ app.addEventListener('change',e=>{
   if(t.id==='pickC'){const c=st.customers.find(x=>x.id===t.value);if(c){cur.custId=c.id;cur.cust={name:c.name,company:c.company,address:c.address,phone:c.phone,gstin:c.gstin,state:c.state||S().state};setInter();renderCust();dirty=true;update()}}
   else if(t.id==='gstOn'){cur.gstOn=t.checked;setInter();vEditor();dirty=true}
   else if(t.id==='sf'){flt.s=t.value;vInvoices()}
+  else if(t.id==='addItem'){const it=st.items.find(x=>x.id===t.value);if(!it)return;const nl={d:it.name,hsn:it.hsn||'',gst:it.gst??18,qty:1,unit:it.unit||'Nos',rate:it.rate};const last=cur.lines[cur.lines.length-1];if(last&&!last.d&&!num(last.rate))cur.lines[cur.lines.length-1]=nl;else cur.lines.push(nl);renderLines();agAll();dirty=true;update();t.value=''}
 });
 app.addEventListener('keyup',e=>{if(e.target.id==='q'){flt.q=e.target.value;const p=e.target.selectionStart;vInvoices();const q=$('#q');q.focus();q.setSelectionRange(p,p)}});
 app.addEventListener('submit',async e=>{
