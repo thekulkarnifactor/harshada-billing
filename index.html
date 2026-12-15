@@ -631,7 +631,7 @@ app.addEventListener('click',async e=>{
     cur=blank(cu);if(!cu&&n.customer)cur.cust.name=n.customer.trim();
     if(n.date){cur.date=n.date;Object.assign(cur,nextNo(n.date));cur.due=S().dueDays?addDays(n.date,num(S().dueDays)):''}
     if((n.no||'').trim()){cur.no=n.no.trim();cur.autoNo=false}
-    cur.lines=[{d:n.notes||'As per bill',hsn:'',gst:18,qty:1,unit:'Nos',rate:num(n.amount)||''}];
+    cur.lines=[{d:n.notes||'',hsn:'',gst:18,qty:num(n.amount)?1:'',unit:'Nos',rate:num(n.amount)||''}];
     if(n.paid&&num(n.amount))cur.received=num(n.amount);
     cur.fromBill=n.id;dirty=true;go('new');toast('Draft invoice made from the bill. Check it, then tap Save invoice.')}
   else if(d.delbill){const b=st.bills.find(x=>x.id===d.delbill);if(b&&await ask('Delete this bill photo? This cannot be undone.')){await del('bills',b.id);vBills()}}
