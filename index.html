@@ -78,6 +78,13 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 .chk input{width:22px;min-height:22px;height:22px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#121823;color:#fff;padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
 #toast.on{opacity:1}
+#lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:25;padding:12px;cursor:zoom-out}
+#lb.on{display:flex}#lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.bills{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.bill{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;display:flex;flex-direction:column}
+.bill .ph{height:200px;background:var(--soft);display:flex;align-items:center;justify-content:center;cursor:zoom-in;color:var(--mute);font-size:14px}
+.bill .ph img{width:100%;height:100%;object-fit:cover}
+.bill .grid{padding:12px;gap:8px}
 #modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
 #modal.on{display:flex}
 #modal .box{background:var(--card);border-radius:12px;padding:20px;max-width:420px;width:100%}
@@ -133,13 +140,15 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 <header><div class="top">
   <div class="brand"><h1><b>HE</b>Billing</h1><p>Harshada Enterprises · invoices, customers and items</p></div>
   <nav id="nav">
-    <a href="#invoices">Invoices</a><a href="#new">New invoice</a><a href="#customers">Customers</a><a href="#items">Items</a><a href="#settings">Settings</a>
+    <a href="#invoices">Invoices</a><a href="#new">New invoice</a><a href="#customers">Customers</a><a href="#items">Items</a><a href="#bills">Old bills</a><a href="#settings">Settings</a>
   </nav>
 </div></header>
 <main id="app"><p class="note">Loading your invoices…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="box"><p id="mtext"></p><div class="bar" style="margin:0;justify-content:flex-end"><button id="mno">Cancel</button><button id="myes" class="pri">Delete</button></div></div></div>
 <datalist id="itemList"></datalist>
+<div id="lb" role="dialog" aria-label="Bill photo"><img alt="Bill photo"></div>
+<input type="file" id="billFiles" accept="image/*" multiple hidden>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -168,7 +177,7 @@ const stOpts=v=>STATES.map(([c,n])=>`<option value="${c}"${c===v?' selected':''}
 
 const DEF={name:'HARSHADA ENTERPRISES',tagline:'Designing & Manufacturing of all electrical systems & servicing of Diesel Generators',address:'Flat no. 10, Shivtirtha Building, Left Bhusari Colony,\nKothrud Depot, Pune - 4111039',phone:'9881301161',email:'harshadaente@gmail.com',pan:'ABZPK4377L',gstin:'',state:'27',gstOn:false,prefix:'HE',dueDays:15,bankName:'IDBI Bank',branch:'Kothrud',acc:'0653102000007603',ifsc:'IBKL0000653',upi:'',jurisdiction:'Subject to Pune jurisdiction',terms:'',declaration:'We, "Harshada Enterprises", hereby state that we are not registered under GST law. Since our annual turnover is under Rs. 20 lakhs, we are exempted from GST registration. Therefore, we do not have a GSTIN for our organisation. Kindly open the vendor/customer code without GSTIN.'};
 
-const st={customers:[],items:[],invoices:[],config:null};
+const st={customers:[],items:[],invoices:[],bills:[],config:null};
 let ready=false,db=null,mode='wait',dl=null,view='invoices',cur=null,dirty=false,flt={q:'',s:'all'},editC=null,editI=null,loadNote='';
 const S=()=>({...DEF,...(st.config||{})});
 
@@ -176,6 +185,7 @@ const S=()=>({...DEF,...(st.config||{})});
 const LK='he-billing-v1';
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(st))}catch(e){}};
 async function put(col,obj){
+  if(col==='bills'&&mode==='sb'&&obj.img){const b=await (await fetch(obj.img)).blob(),path=sbUser.id+'/'+obj.id+'.jpg';const{error}=await sb.storage.from('bills').upload(path,b,{contentType:'image/jpeg',upsert:true});if(error){toast('Could not upload the photo: '+(error.message||'check your connection')+'.');throw error}obj={...obj,path};delete obj.img}
   if(col==='config'){st.config=clone(obj)}else{const a=st[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=clone(obj);else a.push(clone(obj))}
   if(mode==='sb'){const{error}=await sb.from('records').upsert({owner:sbUser.id,col,id:col==='config'?'business':obj.id,data:clone(obj),updated_at:new Date().toISOString()},{onConflict:'owner,col,id'});if(error){toast('Could not save to the cloud: '+(error.message||'check your connection')+'.');throw error}return}
   if(mode==='db'){try{await db.doc(col==='config'?'config/business':col+'/'+obj.id).set(clone(obj))}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage is full. Delete some old invoices and try again.':'Could not save. Check your connection and try again.');throw e}}
@@ -183,13 +193,14 @@ async function put(col,obj){
 }
 async function del(col,id){
   st[col]=st[col].filter(x=>x.id!==id);
+  if(mode==='sb'&&col==='bills')sb.storage.from('bills').remove([sbUser.id+'/'+id+'.jpg']).catch(()=>{});
   if(mode==='sb'){const{error}=await sb.from('records').delete().match({owner:sbUser.id,col,id});if(error)toast('Could not delete. Try again.');return}
   if(mode==='db'){try{await db.doc(col+'/'+id).delete()}catch(e){toast('Could not delete. Try again.')}}else saveLocal();
 }
 let sb=null,sbUser=null;
 const sbCfg=()=>{const c=window.HE_SUPABASE||{};if(c.url&&c.key)return c;try{const l=JSON.parse(localStorage.getItem('he-sb')||'null');if(l&&l.url&&l.key)return l}catch(e){}return null};
 async function sbLoad(){
-  const n={customers:[],items:[],invoices:[],config:null};
+  const n={customers:[],items:[],invoices:[],bills:[],config:null};
   for(let f=0;;f+=1000){const{data,error}=await sb.from('records').select('col,id,data').order('col').order('id').range(f,f+999);if(error)throw error;
     for(const r of data){if(r.col==='config')n.config=r.data;else if(n[r.col])n[r.col].push({...r.data,id:r.id})}if(data.length<1000)break}
   Object.assign(st,n);ready=true;refreshItemList();
@@ -201,10 +212,10 @@ async function afterLogin(){
   let loc=null;try{loc=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
   const key='he-imported-'+sbUser.id;
   if(loc&&!localStorage.getItem(key)){
-    const n=['customers','items','invoices'].reduce((a,k)=>a+(Array.isArray(loc[k])?loc[k].filter(r=>!st[k].some(x=>x.id===r.id)).length:0),0);
+    const n=['customers','items','invoices','bills'].reduce((a,k)=>a+(Array.isArray(loc[k])?loc[k].filter(r=>!st[k].some(x=>x.id===r.id)).length:0),0);
     if(n||(loc.config&&!st.config)){
-      if(await ask(`This device has ${n} saved record${n===1?'':'s'} (invoices, customers and items) that are not in your cloud account yet. Upload them now?`,'Upload')){
-        toast('Uploading…');for(const k of ['customers','items','invoices'])for(const r of (loc[k]||[]))if(r&&r.id&&!st[k].some(x=>x.id===r.id))await put(k,r).catch(()=>{});
+      if(await ask(`This device has ${n} saved record${n===1?'':'s'} (invoices, customers, items and bill photos) that are not in your cloud account yet. Upload them now?`,'Upload')){
+        toast('Uploading…');for(const k of ['customers','items','invoices','bills'])for(const r of (loc[k]||[]))if(r&&r.id&&!st[k].some(x=>x.id===r.id))await put(k,r).catch(()=>{});
         if(loc.config&&!st.config)await put('config',loc.config).catch(()=>{});toast('Uploaded to the cloud.');render()}
     }
     try{localStorage.setItem(key,'1')}catch(e){}
@@ -341,7 +352,7 @@ function render(){
   for(const a of document.querySelectorAll('#nav a'))a.getAttribute('href')==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   if(mode==='login'){vLogin();return}
   if(mode==='wait'||(mode==='db'&&!ready)){app.innerHTML=`<p class="note">${esc(loadNote||'Loading your invoices…')}</p>`;return}
-  ({invoices:vInvoices,new:vEditor,customers:vCustomers,items:vItems,settings:vSettings}[view]||vInvoices)();
+  ({invoices:vInvoices,new:vEditor,customers:vCustomers,items:vItems,bills:vBills,settings:vSettings}[view]||vInvoices)();
 }
 
 function vInvoices(){
@@ -358,7 +369,7 @@ function vInvoices(){
     <div class="stat"><span>Invoices saved</span><strong>${inv.length}</strong><small>${st.customers.length} customers · ${st.items.length} items</small></div>
   </div>
   ${inv.length?`<div class="bar"><input id="q" type="search" placeholder="Search by invoice no, customer or phone" value="${esc(flt.q)}" style="flex:1 1 260px;width:auto"><select id="sf" style="flex:0 1 200px;width:auto">${[['all','All invoices'],['due','Not fully paid'],['Overdue','Overdue'],['Paid','Paid']].map(([v,n])=>`<option value="${v}"${flt.s===v?' selected':''}>${n}</option>`).join('')}</select></div>
-  <table class="list stack"><thead><tr><th>Invoice no</th><th>Date</th><th>Customer</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody id="rows">${rows.map(i=>{const c=calc(i),s=status(i);return`<tr class="click" data-open="${esc(i.id)}"><td><b>${esc(i.no)}</b></td><td>${dmy(i.date)}</td><td>${esc(i.cust?.company||i.cust?.name||'—')}</td><td class="num">${inr(c.total)}${c.received&&c.bal>0?`<br><small class="note">due ${inr(c.bal)}</small>`:''}</td><td>${chip(s)}</td><td><div class="acts"><button class="sm" data-pdf="${esc(i.id)}">PDF</button>${s!=='Paid'?`<button class="sm" data-paid="${esc(i.id)}">Mark paid</button>`:''}<button class="sm ghost" data-dup="${esc(i.id)}" title="Copy into a new invoice">Copy</button><button class="sm ghost" data-delinv="${esc(i.id)}" aria-label="Delete">Delete</button></div></td></tr>`}).join('')||'<tr><td colspan="6" class="note">No invoices match.</td></tr>'}</tbody></table>`
+  <table class="list stack"><thead><tr><th>Invoice no</th><th>Date</th><th>Customer</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead><tbody id="rows">${rows.map(i=>{const c=calc(i),s=status(i);return`<tr class="click" data-open="${esc(i.id)}"><td><b>${esc(i.no)}</b></td><td>${dmy(i.date)}</td><td>${esc(i.cust?.company||i.cust?.name||'—')}</td><td class="num">${inr(c.total)}${c.received&&c.bal>0?`<br><small class="note">due ${inr(c.bal)}</small>`:''}</td><td>${chip(s)}</td><td><div class="acts"><button class="sm" data-pdf="${esc(i.id)}">PDF</button><button class="sm" data-wa="${esc(i.id)}">WhatsApp</button>${s!=='Paid'?`<button class="sm" data-paid="${esc(i.id)}">Mark paid</button>`:''}<button class="sm ghost" data-dup="${esc(i.id)}" title="Copy into a new invoice">Copy</button><button class="sm ghost" data-delinv="${esc(i.id)}" aria-label="Delete">Delete</button></div></td></tr>`}).join('')||'<tr><td colspan="6" class="note">No invoices match.</td></tr>'}</tbody></table>`
   :`<div class="empty"><h3 style="margin-bottom:8px;color:var(--ink)">No invoices yet</h3><p>Create your first bill. Customers and items you type are saved for next time.</p><button class="pri" data-a="new">+ New invoice</button></div>`}`;
 }
 
@@ -389,7 +400,7 @@ function vEditor(){
      <label>Amount received (₹)<input inputmode="decimal" data-f="received" value="${esc(cur.received)}"></label>
      <label class="full">Notes on invoice<textarea data-f="notes" placeholder="Warranty, delivery or work details">${esc(cur.notes)}</textarea></label>
    </div><div class="tot" id="tot"></div></div>
-   <div class="stick"><button class="pri" data-a="save">Save invoice</button><button class="blue" data-a="savepdf">Save &amp; download PDF</button><a class="btn" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a></div>
+   <div class="stick"><button class="pri" data-a="save">Save invoice</button><button class="blue" data-a="savepdf">Save &amp; download PDF</button><button data-a="wa">Send PDF on WhatsApp</button></div>
   </div>
   <div class="pvcol"><p class="note" style="margin:0 0 6px">Live preview (A4)</p><div class="pv" id="pv"><div class="sc" id="sc"></div></div></div></div>`;
   renderCust();renderLines();update();
@@ -430,9 +441,6 @@ function update(){
   h+=r('Total',inr(c.total),'g');if(c.received)h+=r('Balance due',inr(c.bal));
   $('#tot').innerHTML=h;
   $('#sc').innerHTML=paper(cur);shrink($('#sc').firstElementChild);fit();
-  const ph=(cur.cust.phone||'').replace(/\D/g,'').slice(-10),s=S();
-  const msg=`Dear ${cur.cust.name||cur.cust.company||'Sir/Madam'},\nInvoice ${cur.no} dated ${dmy(cur.date)} from ${s.name}.\nAmount: ${inr(c.total)}${c.received?`\nBalance due: ${inr(c.bal)}`:''}${cur.due&&c.bal>0?`\nDue by: ${dmy(cur.due)}`:''}\n\nBank: ${s.bankName}, A/c ${s.acc}, IFSC ${s.ifsc}${s.upi?`\nUPI: ${s.upi}`:''}\n\nThank you for your business!`;
-  $('#wa').href=`https://wa.me/${ph.length===10?'91'+ph:''}?text=${encodeURIComponent(msg)}`;
 }
 const ro=new ResizeObserver(fit);
 function shrink(pe){if(!pe)return;const f=pe.querySelector('.fl');if(!f)return;const over=pe.scrollHeight-1123;if(over>0)f.style.height=Math.max(16,f.offsetHeight-over)+'px'}
@@ -460,9 +468,8 @@ async function saveInv(){
   dirty=false;renderLines();update();toast('Invoice '+cur.no+' saved.');return true;
 }
 
-async function pdfOf(inv){
-  if(!window.html2canvas||!window.jspdf){toast('PDF tools are still loading. Try again in a moment.');return}
-  if(!dl){toast('Downloads are not available in this view. Open the app in claude.ai on a computer or phone browser.');return}
+async function makePdf(inv){
+  if(!window.html2canvas||!window.jspdf){toast('PDF tools are still loading. Try again in a moment.');return null}
   toast('Preparing PDF…');
   const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px';host.innerHTML=paper(inv);document.body.appendChild(host);
   try{
@@ -472,9 +479,31 @@ async function pdfOf(inv){
     let w=pw,h=cv.height*pw/cv.width;if(h>ph){w=w*ph/h;h=ph}
     pdf.addImage(cv.toDataURL('image/jpeg',0.93),'JPEG',(pw-w)/2,0,w,h);
     const name='Invoice '+String(inv.no).replace(/[\/\\:*?"<>|]+/g,'-')+(inv.cust?.company||inv.cust?.name?' '+(inv.cust.company||inv.cust.name).replace(/[\/\\:*?"<>|]+/g,'').slice(0,40):'')+'.pdf';
-    await dl.save({filename:name,data:pdf.output('blob')});toast('PDF saved.');
-  }catch(e){toast(e&&e.code==='declined'?'Download cancelled.':'Could not create the PDF. Try again.')}
+    return{name,blob:pdf.output('blob')};
+  }catch(e){toast('Could not create the PDF. Try again.');return null}
   finally{host.remove()}
+}
+async function pdfOf(inv){
+  if(!dl){toast('Downloads are not available in this view. Open the app in claude.ai on a computer or phone browser.');return}
+  const r=await makePdf(inv);if(!r)return;
+  try{await dl.save({filename:r.name,data:r.blob});toast('PDF saved.')}catch(e){toast(e&&e.code==='declined'?'Download cancelled.':'Could not save the PDF. Try again.')}
+}
+function waText(inv){const c=calc(inv),s=S();return`Dear ${inv.cust?.name||inv.cust?.company||'Sir/Madam'},\nPlease find attached invoice ${inv.no} dated ${dmy(inv.date)} from ${s.name}.\nAmount: ${inr(c.total)}${c.received?`\nBalance due: ${inr(c.bal)}`:''}${inv.due&&c.bal>0?`\nDue by: ${dmy(inv.due)}`:''}\n\nThank you for your business!`}
+async function shareWa(inv){
+  const r=await makePdf(inv);if(!r)return;
+  const file=new File([r.blob],r.name,{type:'application/pdf'}),text=waText(inv);
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    const go=()=>navigator.share({files:[file],text});
+    try{await go();return}catch(e){
+      if(e&&e.name==='AbortError')return;
+      if(e&&e.name==='NotAllowedError'){if(await ask('The invoice PDF is ready. Tap Share, then choose WhatsApp and the customer.','Share')){try{await go()}catch(e2){}}return}
+    }
+  }
+  // Computers and older browsers: download the PDF, then open the customer's WhatsApp chat to attach it.
+  if(!dl){toast('Sharing is not available in this view.');return}
+  try{await dl.save({filename:r.name,data:r.blob})}catch(e){toast('Could not save the PDF. Try again.');return}
+  const ph=(inv.cust?.phone||'').replace(/\D/g,'').slice(-10);
+  if(await ask('The PDF has been downloaded. Open WhatsApp now and attach the downloaded PDF in the chat?','Open WhatsApp'))window.open(`https://wa.me/${ph.length===10?'91'+ph:''}?text=${encodeURIComponent(text)}`,'_blank','noopener');
 }
 
 function vCustomers(){
@@ -500,6 +529,40 @@ function vItems(){
   ${list.length?`<table class="list stack"><thead><tr><th>Item</th><th>HSN/SAC</th><th class="num">Rate</th><th>Unit</th><th>GST</th><th></th></tr></thead><tbody>${list.map(i=>`<tr><td><b>${esc(i.name)}</b></td><td>${esc(i.hsn)}</td><td class="num">${inr(num(i.rate))}</td><td>${esc(i.unit)}</td><td>${num(i.gst)}%</td><td><div class="acts"><button class="sm ghost" data-editi="${esc(i.id)}">Edit</button><button class="sm ghost" data-deli="${esc(i.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table>`
   :`<div class="empty">No items yet. Items you bill are saved automatically, or add your regular products and services here.</div>`}`;
 }
+/* ---------- old bill photos ---------- */
+const billUrls={};let billQ='';
+const billSrc=b=>b.img||billUrls[b.path]||'';
+async function loadBillUrls(){
+  if(mode!=='sb')return;const need=st.bills.map(b=>b.path).filter(p=>p&&!billUrls[p]);if(!need.length)return;
+  const{data}=await sb.storage.from('bills').createSignedUrls(need,6*3600);
+  for(const r of data||[])if(r.signedUrl)billUrls[r.path]=r.signedUrl;
+  for(const el of document.querySelectorAll('[data-ph]')){const b=st.bills.find(x=>x.id===el.dataset.ph);const u=b&&billSrc(b);if(u&&!el.querySelector('img'))el.innerHTML=`<img src="${esc(u)}" alt="Bill photo" loading="lazy">`}
+}
+function vBills(){
+  if(mode==='db'){app.innerHTML=`<div class="bar"><h2>Old bills</h2></div><div class="empty">Uploading bill photos works on the website. Open https://thekulkarnifactor.github.io/harshada-billing/ to use it.</div>`;return}
+  const q=billQ.trim().toLowerCase();
+  const all=[...st.bills].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0));
+  const list=all.filter(b=>!q||[b.no,b.customer,b.notes].join(' ').toLowerCase().includes(q));
+  const tot=all.reduce((a,b)=>a+num(b.amount),0),pend=all.filter(b=>!b.paid).reduce((a,b)=>a+num(b.amount),0);
+  app.innerHTML=banner()+`<div class="bar"><h2>Old bills</h2><button class="pri" data-a="addbills">+ Upload bill photos</button></div>
+  <p class="note" style="margin-top:0">Add photos of bills you made before this app. Type the bill details under each photo so you can search them. Changes save by themselves.${mode==='local'?' Photos are kept in this browser only and space is limited. Sign in to save them online.':''}</p>
+  ${all.length?`<div class="stats"><div class="stat"><span>Old bills</span><strong>${all.length}</strong><small>photos saved</small></div><div class="stat"><span>Total of old bills</span><strong>${inr0(tot)}</strong><small>from amounts you typed</small></div><div class="stat r"><span>Not yet paid</span><strong>${inr0(pend)}</strong><small>${(n=>n+' bill'+(n===1?'':'s'))(all.filter(b=>!b.paid&&num(b.amount)).length)}</small></div></div>
+  <div class="bar"><input id="bq" type="search" placeholder="Search by bill no, customer or note" value="${esc(billQ)}" style="flex:1 1 260px;width:auto"></div>
+  <div class="bills">${list.map(b=>{const u=billSrc(b);return`<div class="bill"><div class="ph" data-ph="${esc(b.id)}">${u?`<img src="${esc(u)}" alt="Bill photo" loading="lazy">`:'Loading photo…'}</div>
+   <div class="grid">
+    <label>Bill no<input data-b="${esc(b.id)}" data-k="no" value="${esc(b.no)}"></label>
+    <label>Date<input type="date" data-b="${esc(b.id)}" data-k="date" value="${esc(b.date)}"></label>
+    <label class="full">Customer<input data-b="${esc(b.id)}" data-k="customer" value="${esc(b.customer)}"></label>
+    <label>Amount (₹)<input inputmode="decimal" data-b="${esc(b.id)}" data-k="amount" value="${esc(b.amount)}"></label>
+    <label class="chk" style="align-self:end"><input type="checkbox" data-b="${esc(b.id)}" data-k="paid"${b.paid?' checked':''}> Paid</label>
+    <label class="full">Note<input data-b="${esc(b.id)}" data-k="notes" value="${esc(b.notes)}"></label>
+    <div class="full acts" style="justify-content:flex-start"><button class="sm ghost" data-delbill="${esc(b.id)}">Delete</button></div>
+   </div></div>`}).join('')||'<p class="note">No bills match.</p>'}</div>`
+  :`<div class="empty"><h3 style="margin-bottom:8px;color:var(--ink)">No old bills yet</h3><p>Take photos of your previous bills, or pick them from your gallery. You can upload many at once.</p><button class="pri" data-a="addbills">+ Upload bill photos</button></div>`}`;
+  loadBillUrls().catch(()=>{});
+}
+function compressImg(file,max=1600,q=0.8){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q))};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};im.src=u})}
+
 function vSettings(){
   const s=S(),f=(k,l,o='')=>`<label${o.includes('full')?' class="full"':''}>${l}<input name="${k}" value="${esc(s[k])}"${o.includes('num')?' inputmode="numeric"':''}></label>`,t=(k,l)=>`<label class="full">${l}<textarea name="${k}">${esc(s[k])}</textarea></label>`;
   app.innerHTML=banner()+`<div class="bar"><h2>Settings</h2></div><form id="sf2">
@@ -515,7 +578,7 @@ function vSettings(){
 
 /* ---------- events ---------- */
 function go(v){view=v;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
-function route(){const h=location.hash.slice(1);if(h==='new'&&cur&&!dirty&&st.invoices.some(i=>i.id===cur.id))cur=null;view=['invoices','new','customers','items','settings'].includes(h)?h:'invoices';render()}
+function route(){const h=location.hash.slice(1);if(h==='new'&&cur&&!dirty&&st.invoices.some(i=>i.id===cur.id))cur=null;view=['invoices','new','customers','items','bills','settings'].includes(h)?h:'invoices';render()}
 window.addEventListener('hashchange',route);
 
 app.addEventListener('input',e=>{
@@ -550,6 +613,10 @@ app.addEventListener('click',async e=>{
   else if(d.rm!==undefined){cur.lines.splice(+d.rm,1);renderLines();dirty=true;update()}
   else if(d.a==='save'){if(await saveInv()){}}
   else if(d.a==='savepdf'){if(await saveInv())await pdfOf(cur)}
+  else if(d.a==='wa'){if(await saveInv())await shareWa(cur)}
+  else if(d.wa){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.wa);i&&shareWa(i)}
+  else if(d.a==='addbills'){$('#billFiles').click()}
+  else if(d.delbill){const b=st.bills.find(x=>x.id===d.delbill);if(b&&await ask('Delete this bill photo? This cannot be undone.')){await del('bills',b.id);vBills()}}
   else if(d.pdf){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.pdf);i&&pdfOf(i)}
   else if(d.paid){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.paid);if(i){await put('invoices',{...i,received:calc(i).total,updated:Date.now()}).catch(()=>{});toast(i.no+' marked as paid.');vInvoices()}}
   else if(d.dup){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.dup);if(i){const n=blank();cur={...clone(i),id:n.id,fy:n.fy,seq:n.seq,no:n.no,autoNo:true,date:n.date,due:n.due,received:'',orderNo:'',orderDate:''};delete cur.biz;delete cur.created;delete cur.updated;dirty=true;go('new')}}
@@ -569,14 +636,29 @@ app.addEventListener('click',async e=>{
   else if(d.a==='export'){if(!dl){toast('Downloads are not available in this view.');return}try{await dl.save({filename:'harshada-billing-backup-'+today()+'.json',data:JSON.stringify({version:1,exported:today(),...st},null,1)});toast('Backup saved.')}catch(err){toast(err&&err.code==='declined'?'Download cancelled.':'Could not save the backup.')}}
   else if(d.a==='import'){$('#importFile').click()}
 });
+$('#billFiles').addEventListener('change',async e=>{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;let ok=0,bad=0;
+  for(const [n,f] of fs.entries()){toast(`Uploading photo ${n+1} of ${fs.length}…`);
+    try{const img=await compressImg(f,mode==='sb'?1600:1200,mode==='sb'?0.8:0.7);      const b={id:uid(),img,no:'',date:'',customer:'',amount:'',paid:false,notes:'',file:f.name.slice(0,80),created:Date.now()+n};
+      await put('bills',b);if(mode==='local'&&(localStorage.getItem(LK)||'').length!==JSON.stringify(st).length){st.bills=st.bills.filter(x=>x.id!==b.id);throw new Error('full')}ok++}catch(err){bad++}}
+  toast(bad?`${ok} photo${ok===1?'':'s'} saved, ${bad} could not be saved${mode==='local'?' (this browser is out of space, sign in to save online)':''}.`:`${ok} photo${ok===1?'':'s'} saved. Add the details under each one.`);if(view==='bills')vBills();
+});
+app.addEventListener('change',async e=>{const t=e.target;if(!t.dataset.b)return;const b=st.bills.find(x=>x.id===t.dataset.b);if(!b)return;
+  const v=t.type==='checkbox'?t.checked:t.value;await put('bills',{...b,[t.dataset.k]:v,updated:Date.now()}).catch(()=>{});
+  if(t.dataset.k==='paid'||t.dataset.k==='amount'||t.dataset.k==='date')vBills()});
+app.addEventListener('click',e=>{const ph=e.target.closest('[data-ph]');if(!ph)return;const b=st.bills.find(x=>x.id===ph.dataset.ph),u=b&&billSrc(b);if(!u)return;$('#lb img').src=u;$('#lb').classList.add('on')});
+$('#lb').addEventListener('click',()=>$('#lb').classList.remove('on'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').classList.remove('on')});
+app.addEventListener('keyup',e=>{if(e.target.id==='bq'){billQ=e.target.value;const p=e.target.selectionStart;vBills();const q=$('#bq');q.focus();q.setSelectionRange(p,p)}});
+
 $('#importFile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let data;try{data=JSON.parse(await f.text())}catch(err){toast('That file is not a valid backup.');return}
-  const n=['customers','items','invoices'].reduce((a,k)=>a+(Array.isArray(data[k])?data[k].length:0),0);
+  const n=['customers','items','invoices','bills'].reduce((a,k)=>a+(Array.isArray(data[k])?data[k].length:0),0);
   if(!n&&!data.config){toast('No data found in that file.');return}
   if(!(await ask(`Restore ${n} records from this backup? Records with the same id will be replaced.`,'Restore')))return;
   toast('Restoring…');
-  for(const k of ['customers','items','invoices'])for(const r of (Array.isArray(data[k])?data[k]:[]))if(r&&typeof r==='object'&&typeof r.id==='string'&&/^[\w.~:@+-]{1,100}$/.test(r.id))await put(k,r).catch(()=>{});
+  for(const k of ['customers','items','invoices','bills'])for(const r of (Array.isArray(data[k])?data[k]:[]))if(r&&typeof r==='object'&&typeof r.id==='string'&&/^[\w.~:@+-]{1,100}$/.test(r.id))await put(k,r).catch(()=>{});
   if(data.config&&typeof data.config==='object')await put('config',data.config).catch(()=>{});
   toast('Backup restored.');render();
 });
