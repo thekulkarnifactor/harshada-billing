@@ -274,7 +274,7 @@ const amtWords=t=>{const r=Math.floor(Math.abs(t)),p=Math.round((Math.abs(t)-r)*
 function paper(inv){
   const s=inv.biz||S(),c=calc(inv),cu=inv.cust||{},g=inv.gstOn,U=v=>esc(String(v||'').toUpperCase());
   const lines=c.lines.filter(l=>l.d||l.amt);
-  const rows=lines.map(l=>`<tr><td>${esc(l.d)}</td><td class="c">${esc(l.hsn)}</td><td class="c">${g?num(l.gst)+'%':''}</td><td class="c">${esc(l.qty)}${l.unit&&l.unit!=='Nos'?' '+esc(l.unit):''}</td><td class="r">${nf.format(num(l.rate))}</td><td class="r">${nf.format(l.amt)}</td></tr>`).join('');
+  const rows=lines.map(l=>`<tr><td>${esc(l.d)}</td><td class="c">${esc(l.hsn)}</td><td class="c">${g?num(l.gst)+'%':''}</td><td class="c">${esc(l.qty)}${l.unit&&l.unit!=='Nos'?' '+esc(l.unit):''}</td><td class="r">${l.rate===''&&!l.amt?'':nf.format(num(l.rate))}</td><td class="r">${l.amt?nf.format(l.amt):''}</td></tr>`).join('');
   const fill=Math.max(60,400-lines.length*24);
   const adr=String(cu.address||'').split('\n'),a1=adr.shift()||'',a2=adr.join(', ');
   const tr=(k,v,cl='')=>`<tr${cl?` class="${cl}"`:''}><td>${k}</td><td>${v}</td></tr>`,m=n=>nf.format(n);
@@ -463,6 +463,7 @@ async function saveInv(){
   else{cur.custId=known.id;const ch=Object.keys(cdata).some(k=>(known[k]||'')!==cdata[k]);if(ch)await put('customers',{...known,...cdata}).catch(()=>{})}
   // remember items
   for(const l of cur.lines){if(!l.d)continue;const it=st.items.find(x=>x.name.trim().toLowerCase()===l.d.trim().toLowerCase());if(!it)await put('items',{id:uid(),name:l.d.trim(),hsn:l.hsn||'',rate:num(l.rate),gst:num(l.gst),unit:l.unit||'',created:now}).catch(()=>{})}
+  {const m=String(cur.no).match(/(\d+)\s*$/);if(m&&!cur.autoNo){cur.seq=+m[1];cur.fy=fyOf(cur.date)}}
   const doc={...clone(cur),fy:cur.fy||fyOf(cur.date),created:ex?.created||now,updated:now,biz:S()};
   try{await put('invoices',doc)}catch(e){return false}
   if(cur.fromBill){const bl=st.bills.find(x=>x.id===cur.fromBill);if(bl&&bl.invoiceId!==cur.id)await put('bills',{...bl,invoiceId:cur.id}).catch(()=>{})}
