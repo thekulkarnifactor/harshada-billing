@@ -414,7 +414,7 @@ const agAll=()=>document.querySelectorAll('#app textarea').forEach(ag);
 function renderCust(){
   const c=cur.cust,s=S();
   $('#custCard').innerHTML=`<h3>Bill to</h3><div class="grid">
-   <label class="full">Saved customer<select id="pickC"><option value="">${st.customers.length?'Choose a saved customer, or type a new one below':'No saved customers yet, type below'}</option>${[...st.customers].sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name)).map(x=>`<option value="${esc(x.id)}"${x.id===cur.custId?' selected':''}>${esc(x.company||x.name)}${x.company&&x.name?' · '+esc(x.name):''}</option>`).join('')}</select></label>
+   <label class="full">Customer<select id="pickC"><option value=""${cur.custId?'':' selected'}>${st.customers.length?'+ New customer (type details below)':'New customer, type details below'}</option>${[...st.customers].sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name)).map(x=>`<option value="${esc(x.id)}"${x.id===cur.custId?' selected':''}>${esc(x.company||x.name)}${x.company&&x.name?' · '+esc(x.name):''}</option>`).join('')}</select></label>
    <label>Contact name<input data-c="name" value="${esc(c.name)}"></label>
    <label>Company name<input data-c="company" value="${esc(c.company)}"></label>
    <label>Phone<input type="tel" data-c="phone" value="${esc(c.phone)}"></label>
@@ -607,7 +607,8 @@ app.addEventListener('input',e=>{
 });
 app.addEventListener('change',e=>{
   const t=e.target;
-  if(t.id==='pickC'){const c=st.customers.find(x=>x.id===t.value);if(c){cur.custId=c.id;cur.cust={name:c.name,company:c.company,address:c.address,phone:c.phone,gstin:c.gstin,state:c.state||S().state};setInter();renderCust();dirty=true;update()}}
+  if(t.id==='pickC'&&!t.value){cur.custId='';cur.cust={name:'',company:'',address:'',phone:'',gstin:'',state:S().state};setInter();renderCust();dirty=true;update();document.querySelector('[data-c="name"]')?.focus()}
+  else if(t.id==='pickC'){const c=st.customers.find(x=>x.id===t.value);if(c){cur.custId=c.id;cur.cust={name:c.name,company:c.company,address:c.address,phone:c.phone,gstin:c.gstin,state:c.state||S().state};setInter();renderCust();dirty=true;update()}}
   else if(t.id==='gstOn'){cur.gstOn=t.checked;setInter();vEditor();dirty=true}
   else if(t.id==='sf'){flt.s=t.value;vInvoices()}
   else if(t.id==='signOn'){put('config',{...S(),signOn:t.checked}).catch(()=>{});toast(t.checked?'Signature will print on invoices.':'Signature will not print.')}
