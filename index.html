@@ -187,7 +187,7 @@ const S=()=>({...DEF,...(st.config||{})});
 const LK='he-billing-v1';
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(st))}catch(e){}};
 async function put(col,obj){
-  if(col==='bills'&&mode==='sb'&&obj.img){const b=await (await fetch(obj.img)).blob(),path=sbUser.id+'/'+obj.id+'.jpg';const{error}=await sb.storage.from('bills').upload(path,b,{contentType:'image/jpeg',upsert:true});if(error){toast('Could not upload the photo: '+(error.message||'check your connection')+'.');throw error}obj={...obj,path};delete obj.img}
+  if(col==='bills'&&mode==='sb'&&obj.img){const b=await (await fetch(obj.img)).blob(),path=sbUser.id+'/'+obj.id+'.jpg';const{error}=await sb.storage.from('bills').upload(path,b,{contentType:'image/jpeg',upsert:true});if(error){toast('Could not upload the photo: '+(error.message||'check your connection')+'.');throw error}const sg=await sb.storage.from('bills').createSignedUrl(path,60*60*24*60).catch(()=>null);obj={...obj,path,link:sg?.data?.signedUrl||''};delete obj.img}
   if(col==='config'){st.config=clone(obj)}else{const a=st[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=clone(obj);else a.push(clone(obj))}
   if(mode==='sb'){const{error}=await sb.from('records').upsert({owner:sbUser.id,col,id:col==='config'?'business':obj.id,data:clone(obj),updated_at:new Date().toISOString()},{onConflict:'owner,col,id'});if(error){toast('Could not save to the cloud: '+(error.message||'check your connection')+'.');throw error}return}
   if(mode==='db'){try{await db.doc(col==='config'?'config/business':col+'/'+obj.id).set(clone(obj))}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage is full. Delete some old invoices and try again.':'Could not save. Check your connection and try again.');throw e}}
