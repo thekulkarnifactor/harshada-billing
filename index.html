@@ -150,6 +150,7 @@ table.list{width:100%;border-collapse:collapse;font-size:15px}
 <div id="modal" role="dialog" aria-modal="true"><div class="box"><p id="mtext"></p><div class="bar" style="margin:0;justify-content:flex-end"><button id="mno">Cancel</button><button id="myes" class="pri">Delete</button></div></div></div>
 <datalist id="itemList"></datalist>
 <div id="lb" role="dialog" aria-label="Bill photo"><img alt="Bill photo"></div>
+<input type="file" id="signFile" accept="image/*" hidden>
 <input type="file" id="billFiles" accept="image/*" multiple hidden>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
@@ -289,7 +290,8 @@ function paper(inv){
   if(c.ro)t+=tr('Round off',m(c.ro));
   t+=tr('SUB TOTAL',m(c.total),'st');
   t+=c.received?tr('Received',m(c.received))+tr('Balance',m(c.bal)):tr('','');
-  t+=`<tr><td colspan="2" style="height:${c.received?40:62}px"></td></tr><tr class="fo"><td colspan="2">FOR ${U(s.name)}</td></tr>`;
+  const sgn=S().signOn!==false&&S().sign?S().sign:'';
+  t+=`<tr><td colspan="2" style="height:${c.received?40:62}px;padding:2px;text-align:center;vertical-align:middle">${sgn?`<img src="${esc(sgn)}" alt="Signature" style="max-height:${c.received?36:58}px;max-width:190px">`:''}</td></tr><tr class="fo"><td colspan="2">FOR ${U(s.name)}</td></tr>`;
   return`<div class="paper"><div class="pb">
   <div class="hd"><div>
     <div class="nm">${U(s.name)}</div>
@@ -321,6 +323,7 @@ function paper(inv){
    <thead><tr><th>DESCRIPTION</th><th>HSN CODE</th><th>GST%</th><th>QTY</th><th>RATE</th><th>AMOUNT</th></tr></thead>
    <tbody>${rows}<tr><td class="fl" style="height:${fill}px"></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
   <div class="lo"><div class="lf">
+    <div class="wd" style="margin:0 0 10px">Amount in words: <b>${amtWords(c.total)}</b></div>
     <div class="bk"><div class="band">BANK DETAILS :</div>
       <div class="l" style="padding-top:4px">BANK NAME : ${U(s.bankName)}</div>
       ${s.branch?`<div class="l">BRANCH : ${U(s.branch)}</div>`:''}
@@ -329,7 +332,6 @@ function paper(inv){
       ${s.upi?`<div class="l" style="text-transform:none">UPI ID : ${esc(s.upi)}</div>`:''}
     </div>
     <div class="ju">${U(s.jurisdiction)}</div>
-    <div class="wd">Amount in words: <b>${amtWords(c.total)}</b></div>
     ${inv.notes?`<div class="wd pre">${esc(inv.notes)}</div>`:''}
     ${s.terms?`<div class="wd pre" style="font-size:10.5px">${esc(s.terms)}</div>`:''}
   </div><table class="tt"><colgroup><col style="width:92px"><col style="width:108px"></colgroup>${t}</table></div>
@@ -579,6 +581,10 @@ function vSettings(){
   <div class="card"><h3>Invoice numbering and terms</h3><div class="grid">${f('prefix','Invoice prefix')}${f('dueDays','Payment due after (days)','num')}${f('jurisdiction','Jurisdiction line','full')}${t('terms','Terms printed on every invoice (optional)')}</div><p class="note">Numbers run per financial year, like ${esc(s.prefix)}/${fyOf(today())}/001, and restart each April.</p></div>
   <div class="card"><h3>Bank and UPI</h3><div class="grid">${f('bankName','Bank name')}${f('branch','Branch')}${f('acc','Account number')}${f('ifsc','IFSC')}${f('upi','UPI ID (optional)')}</div></div>
   <div class="stick"><button class="pri">Save settings</button></div></form>
+  <div class="card" style="margin-top:16px"><h3>Signature</h3><p class="note" style="margin-top:0">Sign on plain white paper with a dark pen, take a photo and upload it. The paper background is removed automatically. The signature prints above "For ${esc(s.name)}" on every invoice.</p>
+   ${s.sign?`<div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;display:inline-block;margin-bottom:10px"><img src="${esc(s.sign)}" alt="Your signature" style="max-height:80px;max-width:260px;display:block"></div>
+   <label class="chk"><input type="checkbox" id="signOn"${s.signOn!==false?' checked':''}> Print signature on invoices</label>`:''}
+   <div class="bar" style="margin:0"><button data-a="sign">${s.sign?'Change signature':'Upload signature'}</button>${s.sign?'<button class="ghost" data-a="rmsign">Remove</button>':''}</div></div>
   ${window.claude?'':mode==='sb'?`<div class="card" style="margin-top:16px"><h3>Cloud account</h3><p style="margin-top:0">Signed in as <b>${esc(sbUser?.email)}</b>. Invoices are saved in Supabase and sync across devices.</p><button data-a="signout">Sign out</button></div>`
   :`<div class="card" style="margin-top:16px"><h3>Cloud sync (Supabase)</h3><p class="note" style="margin-top:0">Paste your Supabase project URL and publishable (anon) key to save invoices online and use them on any device.</p><form id="sbf" class="grid"><label>Project URL<input name="url" placeholder="https://xxxx.supabase.co"></label><label>Publishable / anon key<input name="key" placeholder="sb_publishable_… or eyJ…"></label><div class="full"><button class="blue">Connect</button></div></form></div>`}
   <div class="card" style="margin-top:16px"><h3>Backup</h3><p class="note" style="margin-top:0">Download all invoices, customers, items and settings as one file, or restore from a backup.</p><div class="bar" style="margin:0"><button data-a="export">Download backup</button><button data-a="import">Restore from backup</button></div></div>`;
@@ -604,6 +610,7 @@ app.addEventListener('change',e=>{
   if(t.id==='pickC'){const c=st.customers.find(x=>x.id===t.value);if(c){cur.custId=c.id;cur.cust={name:c.name,company:c.company,address:c.address,phone:c.phone,gstin:c.gstin,state:c.state||S().state};setInter();renderCust();dirty=true;update()}}
   else if(t.id==='gstOn'){cur.gstOn=t.checked;setInter();vEditor();dirty=true}
   else if(t.id==='sf'){flt.s=t.value;vInvoices()}
+  else if(t.id==='signOn'){put('config',{...S(),signOn:t.checked}).catch(()=>{});toast(t.checked?'Signature will print on invoices.':'Signature will not print.')}
   else if(t.id==='addItem'){const it=st.items.find(x=>x.id===t.value);if(!it)return;const nl={d:it.name,hsn:it.hsn||'',gst:it.gst??18,qty:1,unit:it.unit||'Nos',rate:it.rate};const last=cur.lines[cur.lines.length-1];if(last&&!last.d&&!num(last.rate))cur.lines[cur.lines.length-1]=nl;else cur.lines.push(nl);renderLines();agAll();dirty=true;update();t.value=''}
 });
 app.addEventListener('keyup',e=>{if(e.target.id==='q'){flt.q=e.target.value;const p=e.target.selectionStart;vInvoices();const q=$('#q');q.focus();q.setSelectionRange(p,p)}});
@@ -625,6 +632,8 @@ app.addEventListener('click',async e=>{
   else if(d.a==='savepdf'){if(await saveInv())await pdfOf(cur)}
   else if(d.a==='wa'){if(await saveInv())await shareWa(cur)}
   else if(d.wa){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.wa);i&&shareWa(i)}
+  else if(d.a==='sign'){$('#signFile').click()}
+  else if(d.a==='rmsign'){if(await ask('Remove your signature from invoices?','Remove')){const n={...S()};delete n.sign;await put('config',n).catch(()=>{});vSettings()}}
   else if(d.a==='addbills'){$('#billFiles').click()}
   else if(d.savebill){const card=b.closest('.bill'),bl=st.bills.find(x=>x.id===d.savebill);if(!bl)return;const n={...bl,updated:Date.now()};for(const el of card.querySelectorAll('[data-k]'))n[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;try{await put('bills',n);toast('Bill details saved.');vBills()}catch(err){}}
   else if(d.billinv){const card=b.closest('.bill'),bl=st.bills.find(x=>x.id===d.billinv);if(!bl)return;const n={...bl};for(const el of card.querySelectorAll('[data-k]'))n[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;await put('bills',n).catch(()=>{});
@@ -655,6 +664,22 @@ app.addEventListener('click',async e=>{
   else if(d.a==='export'){if(!dl){toast('Downloads are not available in this view.');return}try{await dl.save({filename:'harshada-billing-backup-'+today()+'.json',data:JSON.stringify({version:1,exported:today(),...st},null,1)});toast('Backup saved.')}catch(err){toast(err&&err.code==='declined'?'Download cancelled.':'Could not save the backup.')}}
   else if(d.a==='import'){$('#importFile').click()}
 });
+function cleanSign(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{
+  const k=Math.min(1,1000/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);
+  const D=x.getImageData(0,0,w,h),p=D.data,L=new Float32Array(w*h);for(let i=0;i<w*h;i++)L[i]=0.3*p[i*4]+0.59*p[i*4+1]+0.11*p[i*4+2];
+  const B=32,bw=Math.ceil(w/B),bh=Math.ceil(h/B),BG=new Float32Array(bw*bh);
+  for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){const v=[];for(let y=by*B;y<Math.min(h,by*B+B);y++)for(let X=bx*B;X<Math.min(w,bx*B+B);X++)v.push(L[y*w+X]);v.sort((a,b)=>a-b);BG[by*bw+bx]=v[Math.floor(v.length*0.85)]}
+  let x0=w,y0=h,x1=-1,y1=-1;
+  for(let i=0;i<w*h;i++){const X0=i%w,Y0=(i/w)|0,bg=BG[((Y0/B)|0)*bw+((X0/B)|0)],a=Math.max(0,Math.min(255,(bg-L[i]-14)*5));p[i*4]=20;p[i*4+1]=40;p[i*4+2]=140;p[i*4+3]=a;}
+  const band=(n,f)=>{const cnt=new Array(n).fill(0);f(cnt);let best=[0,-1,0],cur=null,gap=0;for(let k=0;k<n;k++){if(cnt[k]>=2){if(!cur)cur=[k,k,0];cur[1]=k;cur[2]+=cnt[k];gap=0}else if(cur&&++gap>30){if(cur[2]>best[2])best=cur;cur=null}}if(cur&&cur[2]>best[2])best=cur;return best};
+  const rb=band(h,cnt=>{for(let i=0;i<w*h;i++)if(p[i*4+3]>140)cnt[(i/w)|0]++});
+  const cb=band(w,cnt=>{for(let y=rb[0];y<=rb[1];y++)for(let X=0;X<w;X++)if(p[(y*w+X)*4+3]>140)cnt[X]++});
+  if(rb[1]>=0&&cb[1]>=0){y0=rb[0];y1=rb[1];x0=cb[0];x1=cb[1]}
+  if(x1<0){rej(new Error('no ink'));return}x.putImageData(D,0,0);x0=Math.max(0,x0-8);y0=Math.max(0,y0-8);x1=Math.min(w-1,x1+8);y1=Math.min(h-1,y1+8);
+  const o=document.createElement('canvas'),sc=Math.min(1,400/(x1-x0+1));o.width=Math.round((x1-x0+1)*sc);o.height=Math.round((y1-y0+1)*sc);o.getContext('2d').drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,o.width,o.height);res(o.toDataURL('image/png'))};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};im.src=u})}
+$('#signFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const sign=await cleanSign(f);await put('config',{...S(),sign,signOn:true});toast('Signature saved. It will print on every invoice.');if(view==='settings')vSettings()}catch(err){toast('Could not read a signature in that photo. Try a clearer photo on white paper.')}});
 $('#billFiles').addEventListener('change',async e=>{
   const fs=[...e.target.files];e.target.value='';if(!fs.length)return;let ok=0,bad=0;
   for(const [n,f] of fs.entries()){toast(`Uploading photo ${n+1} of ${fs.length}…`);
