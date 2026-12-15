@@ -542,6 +542,7 @@ async function loadBillUrls(){
   if(mode!=='sb')return;const need=st.bills.map(b=>b.path).filter(p=>p&&!billUrls[p]);if(!need.length)return;
   const{data}=await sb.storage.from('bills').createSignedUrls(need,6*3600);
   for(const r of data||[])if(r.signedUrl)billUrls[r.path]=r.signedUrl;
+  for(const b of st.bills)if(b.path&&!b.link){const{data:g}=await sb.storage.from('bills').createSignedUrl(b.path,60*60*24*60);if(g?.signedUrl)await put('bills',{...b,link:g.signedUrl}).catch(()=>{})}
   for(const el of document.querySelectorAll('[data-ph]')){const b=st.bills.find(x=>x.id===el.dataset.ph);const u=b&&billSrc(b);if(u&&!el.querySelector('img'))el.innerHTML=`<img src="${esc(u)}" alt="Bill photo" loading="lazy">`}
 }
 function vBills(){
