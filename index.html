@@ -465,6 +465,7 @@ async function saveInv(){
   for(const l of cur.lines){if(!l.d)continue;const it=st.items.find(x=>x.name.trim().toLowerCase()===l.d.trim().toLowerCase());if(!it)await put('items',{id:uid(),name:l.d.trim(),hsn:l.hsn||'',rate:num(l.rate),gst:num(l.gst),unit:l.unit||'',created:now}).catch(()=>{})}
   const doc={...clone(cur),fy:cur.fy||fyOf(cur.date),created:ex?.created||now,updated:now,biz:S()};
   try{await put('invoices',doc)}catch(e){return false}
+  if(cur.fromBill){const bl=st.bills.find(x=>x.id===cur.fromBill);if(bl&&bl.invoiceId!==cur.id)await put('bills',{...bl,invoiceId:cur.id}).catch(()=>{})}
   dirty=false;renderLines();update();toast('Invoice '+cur.no+' saved.');return true;
 }
 
@@ -556,7 +557,8 @@ function vBills(){
     <label>Amount (₹)<input inputmode="decimal" data-b="${esc(b.id)}" data-k="amount" value="${esc(b.amount)}"></label>
     <label class="chk" style="align-self:end"><input type="checkbox" data-b="${esc(b.id)}" data-k="paid"${b.paid?' checked':''}> Paid</label>
     <label class="full">Note<input data-b="${esc(b.id)}" data-k="notes" value="${esc(b.notes)}"></label>
-    <div class="full acts" style="justify-content:flex-start"><button class="sm ghost" data-delbill="${esc(b.id)}">Delete</button></div>
+    ${(()=>{const iv=b.invoiceId&&st.invoices.find(x=>x.id===b.invoiceId);return iv?`<p class="note full" style="margin:0">Invoice <b>${esc(iv.no)}</b> made from this bill.</p>`:''})()}
+    <div class="full acts" style="justify-content:flex-start"><button class="sm pri" data-savebill="${esc(b.id)}">Save</button>${(()=>{const iv=b.invoiceId&&st.invoices.find(x=>x.id===b.invoiceId);return iv?`<button class="sm blue" data-open="${esc(iv.id)}">Open invoice</button>`:`<button class="sm blue" data-billinv="${esc(b.id)}">Make invoice</button>`})()}<button class="sm ghost" data-delbill="${esc(b.id)}">Delete</button></div>
    </div></div>`}).join('')||'<p class="note">No bills match.</p>'}</div>`
   :`<div class="empty"><h3 style="margin-bottom:8px;color:var(--ink)">No old bills yet</h3><p>Take photos of your previous bills, or pick them from your gallery. You can upload many at once.</p><button class="pri" data-a="addbills">+ Upload bill photos</button></div>`}`;
   loadBillUrls().catch(()=>{});
@@ -616,6 +618,15 @@ app.addEventListener('click',async e=>{
   else if(d.a==='wa'){if(await saveInv())await shareWa(cur)}
   else if(d.wa){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.wa);i&&shareWa(i)}
   else if(d.a==='addbills'){$('#billFiles').click()}
+  else if(d.savebill){const card=b.closest('.bill'),bl=st.bills.find(x=>x.id===d.savebill);if(!bl)return;const n={...bl,updated:Date.now()};for(const el of card.querySelectorAll('[data-k]'))n[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;try{await put('bills',n);toast('Bill details saved.');vBills()}catch(err){}}
+  else if(d.billinv){const card=b.closest('.bill'),bl=st.bills.find(x=>x.id===d.billinv);if(!bl)return;const n={...bl};for(const el of card.querySelectorAll('[data-k]'))n[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;await put('bills',n).catch(()=>{});
+    const nm=(n.customer||'').trim().toLowerCase(),cu=nm?st.customers.find(x=>(x.company||'').trim().toLowerCase()===nm||(x.name||'').trim().toLowerCase()===nm):null;
+    cur=blank(cu);if(!cu&&n.customer)cur.cust.name=n.customer.trim();
+    if(n.date){cur.date=n.date;Object.assign(cur,nextNo(n.date));cur.due=S().dueDays?addDays(n.date,num(S().dueDays)):''}
+    if((n.no||'').trim()){cur.no=n.no.trim();cur.autoNo=false}
+    cur.lines=[{d:n.notes||'As per bill',hsn:'',gst:18,qty:1,unit:'Nos',rate:num(n.amount)||''}];
+    if(n.paid&&num(n.amount))cur.received=num(n.amount);
+    cur.fromBill=n.id;dirty=true;go('new');toast('Draft invoice made from the bill. Check it, then tap Save invoice.')}
   else if(d.delbill){const b=st.bills.find(x=>x.id===d.delbill);if(b&&await ask('Delete this bill photo? This cannot be undone.')){await del('bills',b.id);vBills()}}
   else if(d.pdf){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.pdf);i&&pdfOf(i)}
   else if(d.paid){e.stopPropagation();const i=st.invoices.find(x=>x.id===d.paid);if(i){await put('invoices',{...i,received:calc(i).total,updated:Date.now()}).catch(()=>{});toast(i.no+' marked as paid.');vInvoices()}}
@@ -644,8 +655,7 @@ $('#billFiles').addEventListener('change',async e=>{
   toast(bad?`${ok} photo${ok===1?'':'s'} saved, ${bad} could not be saved${mode==='local'?' (this browser is out of space, sign in to save online)':''}.`:`${ok} photo${ok===1?'':'s'} saved. Add the details under each one.`);if(view==='bills')vBills();
 });
 app.addEventListener('change',async e=>{const t=e.target;if(!t.dataset.b)return;const b=st.bills.find(x=>x.id===t.dataset.b);if(!b)return;
-  const v=t.type==='checkbox'?t.checked:t.value;await put('bills',{...b,[t.dataset.k]:v,updated:Date.now()}).catch(()=>{});
-  if(t.dataset.k==='paid'||t.dataset.k==='amount'||t.dataset.k==='date')vBills()});
+  const v=t.type==='checkbox'?t.checked:t.value;await put('bills',{...b,[t.dataset.k]:v,updated:Date.now()}).catch(()=>{});});
 app.addEventListener('click',e=>{const ph=e.target.closest('[data-ph]');if(!ph)return;const b=st.bills.find(x=>x.id===ph.dataset.ph),u=b&&billSrc(b);if(!u)return;$('#lb img').src=u;$('#lb').classList.add('on')});
 $('#lb').addEventListener('click',()=>$('#lb').classList.remove('on'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').classList.remove('on')});
